@@ -3,22 +3,52 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c0d10">
+<meta name="theme-color" content="#1D1015">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Class Recordings</title>
 <style>
-  :root{
-    --bg:#0c0d10;
-    --panel:#15171c;
-    --text:#f2f3f5;
-    --muted:#9aa0aa;
-    --accent:#00d179;
-    --border:#262a31;
-    --track:#2a2e36;
-    --player-h:0px;
+  /* Colour palettes. Burgundy Rose is the default. To switch, set data-palette on the
+     <html> tag to lavender, mocha, forest, slate or green (the original look), and change
+     the theme-color meta tag to that palette's --bg. */
+  :root{--player-h:0px}
+  /* Burgundy Rose: #1D1015 #421B29 #702B40 #A64C61 #D28B96 #F1DDE0 */
+  :root, :root[data-palette="burgundy"]{
+    --bg:#1D1015;--panel:#2e151e;--text:#F1DDE0;--muted:#e0b0b7;
+    --accent:#D28B96;--accent-hi:#deacb4;--accent-rgb:210,139,150;--on-accent:#1D1015;
+    --border:#421B29;--track:#421B29;
+  }
+  /* Smoky Lavender: #17151C #292531 #45404F #716879 #AAA2B3 #E2DDE7 */
+  :root[data-palette="lavender"]{
+    --bg:#17151C;--panel:#1f1c25;--text:#E2DDE7;--muted:#c3bdca;
+    --accent:#AAA2B3;--accent-hi:#c0bac8;--accent-rgb:170,162,179;--on-accent:#17151C;
+    --border:#292531;--track:#292531;
+  }
+  /* Warm Mocha: #211B1A #382A28 #60433D #916B60 #C1A094 #E8D8CE */
+  :root[data-palette="mocha"]{
+    --bg:#211B1A;--panel:#2b2220;--text:#E8D8CE;--muted:#d3b9ae;
+    --accent:#C1A094;--accent-hi:#d1b6ab;--accent-rgb:193,160,148;--on-accent:#211B1A;
+    --border:#382A28;--track:#382A28;
+  }
+  /* Forest & Olive: #17251F #344B3A #65745A #A6A078 #D6C99A #F1EBDD */
+  :root[data-palette="forest"]{
+    --bg:#17251F;--panel:#24362b;--text:#F1EBDD;--muted:#e2d8b8;
+    --accent:#D6C99A;--accent-hi:#e1d7b5;--accent-rgb:214,201,154;--on-accent:#17251F;
+    --border:#344B3A;--track:#344B3A;
+  }
+  /* Midnight Slate: #111522 #1E263B #303D59 #536684 #98A9C4 #DCE3EF */
+  :root[data-palette="slate"]{
+    --bg:#111522;--panel:#171d2d;--text:#DCE3EF;--muted:#b7c3d7;
+    --accent:#98A9C4;--accent-hi:#b3c0d5;--accent-rgb:152,169,196;--on-accent:#111522;
+    --border:#1E263B;--track:#1E263B;
+  }
+  /* The original green and near-black look */
+  :root[data-palette="green"]{
+    --bg:#0c0d10;--panel:#15171c;--text:#f2f3f5;--muted:#9aa0aa;
+    --accent:#00d179;--accent-hi:#00e688;--accent-rgb:0,209,121;--on-accent:#04120b;
+    --border:#262a31;--track:#2a2e36;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -75,7 +105,7 @@
   .card .meta{margin-top:3px;color:var(--muted);font-size:0.88rem}
   .card .arrow{color:var(--accent);font-size:1.4rem;line-height:1}
   .card .right{color:var(--muted);font-size:0.9rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .card.playing{border-color:var(--accent);background:rgba(0,209,121,0.08)}
+  .card.playing{border-color:var(--accent);background:rgba(var(--accent-rgb),0.1)}
   .card.playing .right{color:var(--accent)}
   .card.off{opacity:.45;cursor:default}
   .row{display:flex;gap:10px;align-items:stretch}
@@ -207,12 +237,12 @@
   input[type=range]::-webkit-slider-thumb{
     -webkit-appearance:none;appearance:none;
     width:22px;height:22px;margin-top:-8px;
-    border-radius:50%;border:0;background:#fff;
+    border-radius:50%;border:0;background:var(--text);
     box-shadow:0 1px 6px rgba(0,0,0,0.5);
   }
   input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track)}
   input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--accent)}
-  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;border:0;background:#fff}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;border:0;background:var(--text)}
   input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent);outline-offset:2px}
 
   .controls{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px}
@@ -234,10 +264,10 @@
   .controls .play{
     width:68px;height:68px;
     background:var(--accent);
-    color:#04120b;
-    box-shadow:0 6px 22px rgba(0,209,121,0.4);
+    color:var(--on-accent);
+    box-shadow:0 6px 22px rgba(var(--accent-rgb),0.4);
   }
-  .controls .play:active{background:#00e688}
+  .controls .play:active{background:var(--accent-hi)}
   .controls .play svg{width:34px;height:34px}
 
   /* Google Drive's own player, used when the list has Drive ids but no API key */
