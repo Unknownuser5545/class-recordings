@@ -273,7 +273,7 @@
   }
   .controls .play:active{background:var(--accent-hi)}
   .controls .play svg{width:34px;height:34px}
-  /* Safari ignores the hidden attribute on <svg>, so hide it explicitly */
+  /* Browsers don't all hide <svg hidden> by default, so hide it explicitly */
   svg[hidden]{display:none!important}
   /* While a recording is loading, the big button shows a spinner instead of an icon */
   .controls .play{position:relative}
@@ -697,12 +697,17 @@
     }
   });
   audio.addEventListener('seeked', setPosition);
+  // Safari has no .hidden property on <svg> elements, so toggle the attribute itself.
+  function showIcon(play) {
+    if (play) { icoPlay.removeAttribute('hidden'); icoPause.setAttribute('hidden', ''); }
+    else { icoPause.removeAttribute('hidden'); icoPlay.setAttribute('hidden', ''); }
+  }
   function setLoading(on) {
     player.classList.toggle('is-loading', !!on);
     if (on) document.body.classList.remove('is-playing');
   }
   audio.addEventListener('play', function () {
-    icoPlay.hidden = true; icoPause.hidden = false;
+    showIcon(false);
     btnPlay.setAttribute('aria-label', 'Pause');
     // Sound hasn't started yet: spin until 'playing' fires.
     if (audio.readyState < 3) setLoading(true);
@@ -711,7 +716,7 @@
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   });
   audio.addEventListener('pause', function () {
-    icoPlay.hidden = false; icoPause.hidden = true;
+    showIcon(true);
     btnPlay.setAttribute('aria-label', 'Play');
     setLoading(false);
     document.body.classList.remove('is-playing');
