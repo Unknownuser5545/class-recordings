@@ -128,6 +128,7 @@
 
   .eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:8px;vertical-align:-1px}
   .eq[hidden]{display:none}
+  body:not(.is-playing) .eq{display:none}
   .eq i{display:block;width:3px;background:var(--accent);border-radius:1px;height:4px}
   body.is-playing .card.playing .eq i{animation:eq 0.9s ease-in-out infinite}
   .eq i:nth-child(2){animation-delay:.2s!important}
@@ -272,6 +273,17 @@
   }
   .controls .play:active{background:var(--accent-hi)}
   .controls .play svg{width:34px;height:34px}
+  /* Safari ignores the hidden attribute on <svg>, so hide it explicitly */
+  svg[hidden]{display:none!important}
+  /* While a recording is loading, the big button shows a spinner instead of an icon */
+  .controls .play{position:relative}
+  .player.is-loading .controls .play svg{visibility:hidden}
+  .player.is-loading .controls .play::after{
+    content:"";position:absolute;inset:0;margin:auto;width:28px;height:28px;border-radius:50%;
+    border:3px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.player.is-loading .controls .play::after{animation-duration:2.4s}}
 
   /* Google Drive's own player, used when the list has Drive ids but no API key */
   .embed{display:block;width:100%;height:180px;margin-top:8px;border:0;border-radius:10px;background:#000}
@@ -685,22 +697,35 @@
     }
   });
   audio.addEventListener('seeked', setPosition);
+  function setLoading(on) {
+    player.classList.toggle('is-loading', !!on);
+    if (on) document.body.classList.remove('is-playing');
+  }
   audio.addEventListener('play', function () {
     icoPlay.hidden = true; icoPause.hidden = false;
     btnPlay.setAttribute('aria-label', 'Pause');
-    document.body.classList.add('is-playing');
+    // Sound hasn't started yet: spin until 'playing' fires.
+    if (audio.readyState < 3) setLoading(true);
+    else document.body.classList.add('is-playing');
     setSub(false);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   });
   audio.addEventListener('pause', function () {
     icoPlay.hidden = false; icoPause.hidden = true;
     btnPlay.setAttribute('aria-label', 'Play');
+    setLoading(false);
     document.body.classList.remove('is-playing');
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
   });
-  audio.addEventListener('waiting', function () { setSub('Loading…'); });
-  audio.addEventListener('playing', function () { setSub(false); setPosition(); });
+  audio.addEventListener('waiting', function () { setSub('Loading…'); if (!audio.paused) setLoading(true); });
+  audio.addEventListener('playing', function () {
+    setLoading(false);
+    document.body.classList.add('is-playing');
+    setSub(false); setPosition();
+  });
   audio.addEventListener('error', function () {
+    setLoading(false);
+    document.body.classList.remove('is-playing');
     setSub('Could not load this recording. Tap play to retry.', true);
   });
   window.addEventListener('resize', sizePlayer);
