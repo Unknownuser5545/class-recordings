@@ -42,7 +42,10 @@ struct RootView: View {
             HomeView()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if player.current != nil { PlayerBar() }
+            if player.current != nil {
+                PlayerBar().transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(.smooth(duration: 0.35), value: player.current != nil)
     }
 }

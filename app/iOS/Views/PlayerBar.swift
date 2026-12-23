@@ -12,6 +12,8 @@ struct PlayerBar: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                        .contentTransition(.numericText(value: Double(player.index)))
+                        .animation(.smooth, value: player.index)
                     Text(player.status ?? (player.current.map { Fmt.date($0.date) } ?? ""))
                         .font(.system(size: 13)).lineLimit(2)
                         .foregroundStyle(player.status?.hasPrefix("Couldn't") == true ? Theme.danger : Theme.muted)
@@ -31,6 +33,21 @@ struct PlayerBar: View {
                         .glassEffect(.regular.interactive(), in: Capsule())
                 }
                 .accessibilityLabel("Playback speed")
+
+                Button {
+                    withAnimation(.smooth(duration: 0.35)) { player.stop() }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 32, height: 32)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 6)
+                .accessibilityLabel("Close player")
+                .accessibilityHint("Stops the recording. Your place is saved.")
             }
 
             HStack(spacing: 10) {

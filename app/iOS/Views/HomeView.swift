@@ -91,6 +91,8 @@ private struct SubjectCard: View {
                 Text(subject.sessions.isEmpty ? "Recordings coming soon"
                      : "\(subject.sessions.count) recordings · \(onPhone) on phone")
                     .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    .contentTransition(.numericText(value: Double(onPhone)))
+                    .animation(.smooth, value: onPhone)
             }
             Spacer()
             Image(systemName: "chevron.right").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.accent)
@@ -111,6 +113,8 @@ struct DownloadPanel: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(done == total && total > 0 ? "All recordings are on your phone" : "\(done) of \(total) on your phone")
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                        .contentTransition(.numericText(value: Double(done)))
+                        .animation(.smooth, value: done)
                     Text(subtitle(active: active))
                         .font(.system(size: 13)).foregroundStyle(lib.lastError == nil ? Theme.muted : Theme.danger)
                         .fixedSize(horizontal: false, vertical: true)

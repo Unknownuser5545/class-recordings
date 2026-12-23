@@ -130,6 +130,7 @@ struct SessionRow: View {
 struct DownloadButton: View {
     let state: DownloadState
     let action: () -> Void
+    @State private var justFinished = false
 
     var body: some View {
         Button(action: action) {
@@ -148,7 +149,7 @@ struct DownloadButton: View {
                         .rotationEffect(.degrees(-90)).frame(width: 22, height: 22)
                     Image(systemName: "stop.fill").font(.system(size: 8)).foregroundStyle(Theme.accent)
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                    CheckDraw(play: justFinished)
                 }
             }
             .font(.system(size: 20))
@@ -159,6 +160,9 @@ struct DownloadButton: View {
         .buttonStyle(.plain)
         .disabled(state == .done)
         .accessibilityLabel(label)
+        .onChange(of: state) { old, new in
+            if new == .done && old != .done { justFinished = true }
+        }
     }
 
     private var label: String {
@@ -168,6 +172,43 @@ struct DownloadButton: View {
         case .queued: return "Waiting to download, tap to cancel"
         case .downloading: return "Downloading, tap to cancel"
         case .done: return "On your phone"
+        }
+    }
+}
+
+/// Green tick for "on your phone". When a download finishes, the ring closes and the tick draws itself.
+struct CheckDraw: View {
+    var play: Bool
+    @State private var ring: CGFloat = 1
+    @State private var tick: CGFloat = 1
+
+    var body: some View {
+        ZStack {
+            Circle().trim(from: 0, to: ring)
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Tick().trim(from: 0, to: tick)
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .padding(6)
+        }
+        .frame(width: 22, height: 22)
+        .onAppear { if play { draw() } }
+        .onChange(of: play) { _, p in if p { draw() } }
+    }
+
+    private func draw() {
+        ring = 0; tick = 0
+        withAnimation(.easeOut(duration: 0.35)) { ring = 1 }
+        withAnimation(.easeOut(duration: 0.25).delay(0.3)) { tick = 1 }
+    }
+
+    private struct Tick: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: r.minX, y: r.midY + r.height * 0.05))
+            p.addLine(to: CGPoint(x: r.minX + r.width * 0.38, y: r.maxY - r.height * 0.1))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.12))
+            return p
         }
     }
 }

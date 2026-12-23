@@ -117,6 +117,23 @@ final class Player: ObservableObject {
         updateNowPlaying()
     }
 
+    /// Stops playback and closes the player. Your place in the recording is kept.
+    func stop() {
+        player.pause()
+        saveNow()
+        player.replaceCurrentItem(with: nil)
+        statusObs = nil
+        if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
+        isPlaying = false
+        status = nil
+        subjectID = nil
+        index = 0
+        time = 0
+        duration = 0
+        updateNowPlaying()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
     func skip(_ delta: Double) { seek(to: time + delta) }
 
     func seek(to t: Double) {
