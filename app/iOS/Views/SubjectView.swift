@@ -223,6 +223,10 @@ struct CheckDraw: View {
     }
 
     private func draw() {
+        Haptics.throttled("tick") {
+            Haptics.after(0.3) { Haptics.bump(0.8) }                // ring closes
+            Haptics.after(0.55) { Haptics.click(1) }                // tick finishes drawing
+        }
         ring = 0; tick = 0
         withAnimation(.easeOut(duration: 0.35)) { ring = 1 }
         withAnimation(.easeOut(duration: 0.25).delay(0.3)) { tick = 1 }
