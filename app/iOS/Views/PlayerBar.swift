@@ -35,8 +35,7 @@ struct PlayerBar: View {
                 .accessibilityLabel("Playback speed")
 
                 Button {
-                    Haptics.click(0.9)
-                    Haptics.after(0.3) { Haptics.thud(0.7) }                // bar finishes sliding away
+                    Haptics.playerOut()
                     withAnimation(.smooth(duration: 0.35)) { player.stop() }
                 } label: {
                     Image(systemName: "xmark")
@@ -75,7 +74,7 @@ struct PlayerBar: View {
                 Spacer()
                 ctl("gobackward.10", "Back 10 seconds", size: 28) { player.skip(-player.step) }
                 Spacer()
-                Button { Haptics.click(0.8); player.toggle() } label: {
+                Button { Haptics.press(0.8); player.toggle() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 28))
                         .contentTransition(.symbolEffect(.replace))
@@ -96,8 +95,8 @@ struct PlayerBar: View {
         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 10)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         .padding(.horizontal, 10).padding(.bottom, 4)
-        .onAppear { Haptics.after(0.3) { Haptics.thud(0.9) } }          // bar lands
-        .onChange(of: player.index) { _, _ in Haptics.after(0.15) { Haptics.click(0.6) } }   // session number rolls
+        .onAppear { Haptics.playerIn() }                                 // bar lands
+        .onChange(of: player.index) { _, _ in Haptics.roll() }           // session number rolls
     }
 
     private var title: String {
@@ -110,7 +109,7 @@ struct PlayerBar: View {
     }
 
     private func ctl(_ icon: String, _ label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button { Haptics.bump(0.6); action() } label: {
+        Button { Haptics.press(0.6); action() } label: {
             Image(systemName: icon).font(.system(size: size)).frame(width: 52, height: 52).contentShape(Circle())
         }
         .buttonStyle(.plain)

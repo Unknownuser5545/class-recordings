@@ -57,14 +57,14 @@ struct HomeView: View {
                 let nowArmed = pull >= threshold
                 if nowArmed != armed {
                     armed = nowArmed
-                    if nowArmed { Haptics.click(0.9) }
+                    if nowArmed { Haptics.press(0.8) }
                 }
             }
         }
         .onScrollPhaseChange { old, new in
             dragging = (new == .interacting)
             if old == .interacting && new != .interacting {
-                if armed && !lib.refreshing { Haptics.thud(0.8); Task { await lib.refresh() } }
+                if armed && !lib.refreshing { Haptics.land(at: 0, 0.7); Task { await lib.refresh() } }
                 armed = false
             }
         }
@@ -116,7 +116,7 @@ struct DownloadPanel: View {
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                         .contentTransition(.numericText(value: Double(done)))
                         .animation(.smooth, value: done)
-                        .onChange(of: done) { _, _ in Haptics.throttled("count", 1.0) { Haptics.click(0.55) } }
+                        .onChange(of: done) { _, _ in Haptics.roll() }
                     Text(subtitle(active: active))
                         .font(.system(size: 13)).foregroundStyle(lib.lastError == nil ? Theme.muted : Theme.danger)
                         .fixedSize(horizontal: false, vertical: true)
@@ -126,8 +126,7 @@ struct DownloadPanel: View {
             }
             if active > 0 || done < total {
                 DownloadProgressButton(active: active, progress: batchProgress(done: done, active: active)) {
-                    Haptics.click(1)
-                    Haptics.after(0.4) { Haptics.thud(0.9) }                // morph into / out of the bar finishes
+                    Haptics.morph()
                     withAnimation(.smooth(duration: 0.4)) { active > 0 ? lib.stopAll() : lib.downloadAll() }
                 }
             }
@@ -137,7 +136,7 @@ struct DownloadPanel: View {
             if new > 0 && (old == 0 || batchSize == 0) { batchStartDone = done; batchSize = new }
             batchSize = max(batchSize, new + (done - batchStartDone))
             if new == 0 {
-                if old > 0 && done >= total && total > 0 { Haptics.thud(1); Haptics.after(0.1) { Haptics.success() } }
+                if old > 0 && done >= total && total > 0 { Haptics.success() }
                 batchSize = 0
             }
         }

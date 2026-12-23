@@ -24,8 +24,7 @@ struct SquashToggleStyle: ToggleStyle {
                         .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                 }
                 .onTapGesture {
-                    Haptics.bump(0.7)                                   // knob starts to stretch
-                    Haptics.after(0.2) { Haptics.click(1) }              // knob lands round
+                    Haptics.toggle()                                    // lift as it stretches, click as it lands
                     withAnimation(.easeOut(duration: 0.12)) { stretch = true }
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.68)) { configuration.isOn.toggle() }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.6).delay(0.12)) { stretch = false }
@@ -48,7 +47,6 @@ struct HoldToConfirmButton: View {
 
     @State private var progress: CGFloat = 0
     @State private var holding = false
-    @State private var task: Task<Void, Never>?
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -64,29 +62,16 @@ struct HoldToConfirmButton: View {
         .frame(minHeight: 28)
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: duration, maximumDistance: 30) {
-            task?.cancel()
-            Haptics.thud(1)
-            Haptics.after(0.08) { Haptics.success() }
+            Haptics.completeBuildUp()
             action()
             withAnimation(.easeOut(duration: 0.3)) { progress = 0; holding = false }
         } onPressingChanged: { pressing in
             if pressing {
                 holding = true
                 withAnimation(.linear(duration: duration)) { progress = 1 }
-                // Build-up: clicks get faster and stronger as the bar fills.
-                task?.cancel()
-                task = Task { @MainActor in
-                    let steps = 12
-                    for k in 0..<steps {
-                        let f = Double(k) / Double(steps)
-                        Haptics.click(CGFloat(0.35 + 0.6 * f))
-                        try? await Task.sleep(for: .seconds(duration / Double(steps) * (1.25 - 0.5 * f)))
-                        if Task.isCancelled { return }
-                    }
-                }
+                Haptics.startBuildUp(duration: duration)                // rises with the fill
             } else if progress < 1 {
-                task?.cancel()
-                Haptics.bump(0.5)                                       // let go: it drains back
+                Haptics.cancelBuildUp()                                 // let go: it drains back
                 withAnimation(.easeOut(duration: 0.35)) { progress = 0; holding = false }
             }
         }
@@ -117,7 +102,7 @@ struct ExpandingSearch: View {
                     .foregroundStyle(Theme.text)
                     .transition(.opacity.combined(with: .move(edge: .leading)))
                 Button {
-                    Haptics.click(0.6)
+                    Haptics.press(0.55)
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { text = ""; open = false }
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted)
@@ -135,8 +120,7 @@ struct ExpandingSearch: View {
         .contentShape(Capsule())
         .onTapGesture {
             guard !open else { return }
-            Haptics.bump(0.8)
-            Haptics.after(0.25) { Haptics.click(0.7) }                  // field finishes opening
+            Haptics.expand()
             withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { open = true }
         }
         .onChange(of: open) { _, o in focused = o }

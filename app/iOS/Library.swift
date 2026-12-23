@@ -24,6 +24,10 @@ final class Library: ObservableObject {
     @Published private(set) var refreshing = false
     @Published var lastError: String?
     @Published private(set) var durations: [String: Double] = [:]
+    /// Session ids whose file is on the phone, and the space they use. Kept in memory so the
+    /// screens don't ask the file system for every row on every redraw (that caused stutter).
+    @Published private(set) var onPhone: Set<String> = []
+    @Published private(set) var bytesOnPhone: Int64 = 0
 
     @Published var folderID: String = UserDefaults.standard.string(forKey: "folderID") ?? Library.defaultFolderID {
         didSet { UserDefaults.standard.set(folderID, forKey: "folderID") }
@@ -97,7 +101,9 @@ final class Library: ObservableObject {
         recordingsDir.appendingPathComponent(subject, isDirectory: true).appendingPathComponent(s.file)
     }
 
-    func isDownloaded(_ s: Session, subject: String) -> Bool {
+    func isDownloaded(_ s: Session, subject: String) -> Bool { onPhone.contains(s.id) }
+
+    private func fileExists(_ s: Session, subject: String) -> Bool {
         FileManager.default.fileExists(atPath: localURL(s, subject: subject).path)
     }
 
@@ -113,7 +119,7 @@ final class Library: ObservableObject {
     var totalCount: Int { allSessions.count }
     var totalBytes: Int64 { allSessions.reduce(0) { $0 + $1.1.bytes } }
 
-    var bytesOnPhone: Int64 {
+    private func measureBytesOnPhone() -> Int64 {
         let fm = FileManager.default
         guard let e = fm.enumerator(at: recordingsDir, includingPropertiesForKeys: [.fileSizeKey]) else { return 0 }
         var total: Int64 = 0
@@ -192,7 +198,8 @@ final class Library: ObservableObject {
     func remove(_ s: Session, subject: String) {
         try? FileManager.default.removeItem(at: localURL(s, subject: subject))
         states[s.id] = .none
-        objectWillChange.send()
+        onPhone.remove(s.id)
+        bytesOnPhone = measureBytesOnPhone()
     }
 
     func removeAll() {
@@ -203,7 +210,11 @@ final class Library: ObservableObject {
     }
 
     // Called by Downloader (on main actor)
-    func downloadProgress(_ id: String, _ p: Double) { states[id] = .downloading(p) }
+    func downloadProgress(_ id: String, _ p: Double) {
+        // Only redraw when it moves by 1% or more; Drive sends many tiny updates.
+        if case .downloading(let old) = states[id], abs(p - old) < 0.01 { return }
+        states[id] = .downloading(p)
+    }
     func downloadQueued(_ id: String) { if states[id] == nil || states[id] == DownloadState.none { states[id] = .queued } }
 
     func downloadFinished(_ id: String, error: String?) {
@@ -212,6 +223,8 @@ final class Library: ObservableObject {
             return
         }
         states[id] = .done
+        onPhone.insert(id)
+        bytesOnPhone = measureBytesOnPhone()
         if let (sub, i) = session(id: id) {
             let s = sub.sessions[i]
             let url = localURL(s, subject: sub.id)
@@ -229,6 +242,10 @@ final class Library: ObservableObject {
 
     private func rebuildStates() {
         var m: [String: DownloadState] = [:]
+        var have: Set<String> = []
+        for (sub, s) in allSessions where fileExists(s, subject: sub.id) { have.insert(s.id) }
+        onPhone = have
+        bytesOnPhone = measureBytesOnPhone()
         for (sub, s) in allSessions {
             if isDownloaded(s, subject: sub.id) { m[s.id] = .done }
             else if let old = states[s.id] {

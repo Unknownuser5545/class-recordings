@@ -17,6 +17,7 @@ struct ZainabRecordingsApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        Haptics.start()
         Downloader.shared.wake()
     }
 
@@ -29,7 +30,7 @@ struct ZainabRecordingsApp: App {
                 .tint(Theme.accent)
                 .task { await library.refresh(); await Downloader.shared.syncStates() }
                 .onChange(of: phase) { _, p in
-                    if p == .active { Task { await library.refresh() } }
+                    if p == .active { Haptics.start(); Task { await library.refresh() } }
                 }
         }
     }
