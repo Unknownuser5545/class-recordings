@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1D1015">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -78,6 +80,7 @@
     letter-spacing:-0.02em;
     text-align:center;
   }
+  .logo{display:block;width:88px;height:88px;margin:0 auto 18px;border-radius:20px;border:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,.45)}
   .sub{margin-top:8px;color:var(--muted);text-align:center;font-size:0.95rem}
   .list{margin-top:28px;display:flex;flex-direction:column;gap:10px}
 
@@ -420,7 +423,8 @@
   }
 
   function renderHome() {
-    var h = '<h1>' + esc(data.title) + '</h1><p class="sub">Audio recordings</p><div class="list">';
+    var h = '<img class="logo" src="img/logo-192.png" width="88" height="88" alt="Zainab Center">' +
+            '<h1>' + esc(data.title) + '</h1><p class="sub">Audio recordings</p><div class="list">';
     data.subjects.forEach(function (sub) {
       h += '<div class="row"><a class="card" href="#' + esc(sub.id) + '"><span><span class="name">' + esc(sub.name) +
            '</span><span class="meta" style="display:block">' + count(sub) + ' recordings</span></span>' +
