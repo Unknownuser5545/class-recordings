@@ -81,6 +81,7 @@
   .card.off:active{border-color:var(--border)}
 
   .eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:8px;vertical-align:-1px}
+  .eq[hidden]{display:none}
   .eq i{display:block;width:3px;background:var(--accent);border-radius:1px;height:4px}
   body.is-playing .card.playing .eq i{animation:eq 0.9s ease-in-out infinite}
   .eq i:nth-child(2){animation-delay:.2s!important}
@@ -187,12 +188,21 @@
   .controls .play:active{background:#00e688}
   .controls .play svg{width:34px;height:34px}
 
+  /* Google Drive's own player, used when the list has Drive ids but no API key */
+  .embed{display:block;width:100%;height:180px;margin-top:8px;border:0;border-radius:10px;background:#000}
+  .player.is-embed .seek,
+  .player.is-embed #back,
+  .player.is-embed #play,
+  .player.is-embed #fwd{display:none}
+  .player.is-embed .controls button{width:44px;height:44px}
+
   @media (max-height:480px){
     body{padding-top:calc(56px + env(safe-area-inset-top))}
     .np-sub{display:none}
     .controls button{width:44px;height:44px}
     .controls .play{width:56px;height:56px}
     input[type=range]{height:34px}
+    .embed{height:140px}
   }
 </style>
 </head>
@@ -203,6 +213,7 @@
     <div class="player-in">
       <div class="np-title" id="npTitle"></div>
       <div class="np-sub" id="npSub"></div>
+      <div id="frameHost"></div>
       <div class="seek">
         <span id="tCur">0:00</span>
         <input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="Seek">
@@ -236,7 +247,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var view = $('view'), player = $('player'), audio = $('audio');
   var seek = $('seek'), tCur = $('tCur'), tTot = $('tTot');
-  var npTitle = $('npTitle'), npSub = $('npSub');
+  var npTitle = $('npTitle'), npSub = $('npSub'), frameHost = $('frameHost');
   var btnPrev = $('prev'), btnBack = $('back'), btnPlay = $('play'), btnFwd = $('fwd'), btnNext = $('next');
   var icoPlay = $('icoPlay'), icoPause = $('icoPause');
 
@@ -269,6 +280,8 @@
   }
   // A session is playable when it has a file. If the list is set up for Google Drive
   // (driveKey present), it also needs its Drive file id.
+  // With a Drive file id and no driveKey, it plays in Google Drive's own player,
+  // because Google does not let another site's <audio> stream a Drive file.
   function playable(s) {
     if (!s.file) return false;
     return data.driveKey ? !!s.drive : true;
@@ -284,6 +297,21 @@
              '?alt=media&key=' + encodeURIComponent(data.driveKey);
     }
     return data.audioBase + encodeURIComponent(s.file);
+  }
+
+  function embedded(s) { return !!s.drive && !data.driveKey; }
+  function inEmbed() { return player.classList.contains('is-embed'); }
+  // A new iframe each time: changing the src of an old one would add to the
+  // browser history and break the Back button.
+  function showDrivePlayer(s) {
+    frameHost.textContent = '';
+    if (!s) return;
+    var f = document.createElement('iframe');
+    f.className = 'embed';
+    f.title = 'Google Drive player';
+    f.allow = 'autoplay';
+    f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(s.drive) + '/preview';
+    frameHost.appendChild(f);
   }
 
   /* ---------------- views ---------------- */
@@ -367,8 +395,16 @@
     var s = sessionsOf(sid)[i];
     if (!s || !playable(s)) return;
     cur = { sid: sid, i: i };
-    audio.src = audioUrl(s);
+    var drive = embedded(s);
+    player.classList.toggle('is-embed', drive);
+    if (drive) {
+      audio.pause();
+      audio.removeAttribute('src');
+    } else {
+      audio.src = audioUrl(s);
+    }
     audio.load();
+    showDrivePlayer(drive ? s : null);
     setSub(false);
     player.hidden = false;
     npTitle.textContent = byId[sid].name + ' · Session ' + s.n;
@@ -379,6 +415,7 @@
     syncButtons();
     sizePlayer();
     markPlaying();
+    if (drive) return;
     setMeta(s);
     if (autoplay) {
       var p = audio.play();
@@ -389,11 +426,12 @@
   function setSub(msg, isErr) {
     var s = cur ? sessionsOf(cur.sid)[cur.i] : null;
     npSub.classList.toggle('err', !!isErr);
-    npSub.textContent = msg || (s ? fmtDate(s.date) : '');
+    var note = s && embedded(s) ? ' · Press play in the player' : '';
+    npSub.textContent = msg || (s ? fmtDate(s.date) + note : '');
   }
 
   function toggle() {
-    if (!cur) return;
+    if (!cur || inEmbed()) return;
     if (audio.paused) {
       var p = audio.play();
       if (p && p.catch) p.catch(function () {});
@@ -402,7 +440,7 @@
     }
   }
   function skip(delta) {
-    if (!cur) return;
+    if (!cur || inEmbed()) return;
     var dur = isFinite(audio.duration) ? audio.duration : Infinity;
     audio.currentTime = Math.max(0, Math.min(dur - 0.1, audio.currentTime + delta));
   }
@@ -512,6 +550,7 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target && e.target.tagName;
     if (t === 'INPUT' || t === 'BUTTON' || t === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (inEmbed()) return;
     if (e.key === ' ' && cur) { e.preventDefault(); toggle(); }
     else if (e.key === 'ArrowLeft') skip(-STEP);
     else if (e.key === 'ArrowRight') skip(STEP);
