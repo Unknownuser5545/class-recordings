@@ -104,7 +104,8 @@ private struct SubjectCard: View {
 /// "Download all" box at the top of the home screen.
 struct DownloadPanel: View {
     @EnvironmentObject var lib: Library
-    @Namespace private var glass
+    @State private var batchStartDone = 0     // recordings already on the phone when this batch started
+    @State private var batchSize = 0          // most recordings seen downloading at once in this batch
 
     var body: some View {
         let done = lib.downloadedCount, total = lib.totalCount, active = lib.activeCount
@@ -122,29 +123,26 @@ struct DownloadPanel: View {
                 Spacer()
                 if lib.refreshing { ProgressView().tint(Theme.muted) }
             }
-            GlassEffectContainer(spacing: 12) {
-                if active > 0 {
-                    VStack(spacing: 12) {
-                        ProgressView(value: lib.activeProgress).tint(Theme.accent)
-                        Button { withAnimation(.bouncy) { lib.stopAll() } } label: {
-                            Label("Stop downloads", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 36)
-                        }
-                        .buttonStyle(.glass)
-                        .glassEffectID("action", in: glass)
-                    }
-                } else if done < total {
-                    Button { withAnimation(.bouncy) { lib.downloadAll() } } label: {
-                        Label("Download all", systemImage: "arrow.down.circle.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Theme.accent)
-                    .glassEffectID("action", in: glass)
+            if active > 0 || done < total {
+                DownloadProgressButton(active: active, progress: batchProgress(done: done, active: active)) {
+                    withAnimation(.smooth(duration: 0.4)) { active > 0 ? lib.stopAll() : lib.downloadAll() }
                 }
             }
         }
         .card()
+        .onChange(of: active, initial: true) { old, new in
+            if new > 0 && (old == 0 || batchSize == 0) { batchStartDone = done; batchSize = new }
+            batchSize = max(batchSize, new + (done - batchStartDone))
+            if new == 0 { batchSize = 0 }
+        }
+    }
+
+    /// Whole batch, 0...1, so the bar only moves forward as recordings finish.
+    private func batchProgress(done: Int, active: Int) -> Double {
+        guard batchSize > 0 else { return 0 }
+        let finished = Double(max(0, done - batchStartDone))
+        let partial = lib.activeProgress * Double(active)
+        return min(1, (finished + partial) / Double(batchSize))
     }
 
     private func subtitle(active: Int) -> String {
@@ -184,5 +182,44 @@ struct PullArrow: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.7), value: refreshing)
         .onChange(of: refreshing) { _, r in spin = r }
         .accessibilityLabel(refreshing ? "Refreshing" : "Pull down to refresh")
+    }
+}
+
+/// "Download all" button that turns into its own progress bar while downloading.
+/// The green fills from the left as recordings come in; tap it again to stop.
+struct DownloadProgressButton: View {
+    var active: Int
+    var progress: Double
+    var action: () -> Void
+
+    var body: some View {
+        let working = active > 0
+        Button(action: action) {
+            ZStack(alignment: .leading) {
+                GeometryReader { g in
+                    Capsule()
+                        .fill(Theme.fill.opacity(working ? 0.45 : 1))
+                        .frame(width: working ? max(g.size.height, g.size.width * progress) : g.size.width)
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: working ? "stop.fill" : "arrow.down.circle.fill")
+                        .contentTransition(.symbolEffect(.replace))
+                    Text(working ? "Downloading · \(Int(progress * 100))%" : "Download all")
+                        .contentTransition(.numericText(value: progress))
+                }
+                .font(.system(size: 16, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+            }
+            .frame(height: 44)
+            .clipShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .animation(.smooth(duration: 0.4), value: working)
+        .animation(.easeOut(duration: 0.3), value: progress)
+        .accessibilityLabel(working ? "Stop downloads" : "Download all")
+        .accessibilityValue(working ? "\(Int(progress * 100)) percent" : "")
     }
 }

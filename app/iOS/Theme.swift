@@ -6,14 +6,46 @@ enum Links {
     static let repo = URL(string: "https://github.com/Unknownuser5545/class-recordings")!
 }
 
+/// Colour palettes. Change `Palette.active` to switch the whole app.
+/// Each palette is six shades, darkest to lightest (from Ahmed's palette image),
+/// except `zainabGreen`, which is the original look (dark with green, from the website).
+struct Palette {
+    var name: String
+    var bg: UInt32          // app background
+    var deep: UInt32        // glows, tracks, borders
+    var mid: UInt32         // background glow highlights
+    var fill: UInt32        // filled buttons with white text on them
+    var accent: UInt32      // icons, strokes, highlighted text
+    var text: UInt32        // main text
+    var muted: UInt32       // secondary text
+
+    static let active = burgundyRose
+
+    static let burgundyRose = Palette(name: "Burgundy Rose", bg: 0x1D1015, deep: 0x421B29, mid: 0x702B40,
+                                      fill: 0xA64C61, accent: 0xD28B96, text: 0xF1DDE0, muted: 0xB8A0A5)
+    static let smokyLavender = Palette(name: "Smoky Lavender", bg: 0x17151C, deep: 0x292531, mid: 0x45404F,
+                                       fill: 0x716879, accent: 0xAAA2B3, text: 0xE2DDE7, muted: 0xA39CAB)
+    static let warmMocha = Palette(name: "Warm Mocha", bg: 0x211B1A, deep: 0x382A28, mid: 0x60433D,
+                                   fill: 0x916B60, accent: 0xC1A094, text: 0xE8D8CE, muted: 0xB0A196)
+    static let forestOlive = Palette(name: "Forest & Olive", bg: 0x17251F, deep: 0x344B3A, mid: 0x65745A,
+                                     fill: 0x65745A, accent: 0xD6C99A, text: 0xF1EBDD, muted: 0xB3AE96)
+    static let midnightSlate = Palette(name: "Midnight Slate", bg: 0x111522, deep: 0x1E263B, mid: 0x303D59,
+                                       fill: 0x536684, accent: 0x98A9C4, text: 0xDCE3EF, muted: 0x98A2B3)
+    /// The look before 1.7: near-black with the website's green.
+    static let zainabGreen = Palette(name: "Zainab Green", bg: 0x0C0D10, deep: 0x0B1F18, mid: 0x0D3324,
+                                     fill: 0x00D179, accent: 0x00D179, text: 0xF2F3F5, muted: 0x9AA0AA)
+}
+
 enum Theme {
-    static let bg = Color(hex: 0x0C0D10)
-    static let panel = Color(hex: 0x15171C)
-    static let text = Color(hex: 0xF2F3F5)
-    static let muted = Color(hex: 0x9AA0AA)
-    static let accent = Color(hex: 0x00D179)
-    static let border = Color(hex: 0x262A31)
-    static let track = Color(hex: 0x2A2E36)
+    private static let p = Palette.active
+    static let bg = Color(hex: p.bg)
+    static let text = Color(hex: p.text)
+    static let muted = Color(hex: p.muted)
+    static let accent = Color(hex: p.accent)
+    static let fill = Color(hex: p.fill)
+    static let deep = Color(hex: p.deep)
+    static let mid = Color(hex: p.mid)
+    static let track = Color(hex: p.deep).opacity(0.9)
     static let danger = Color(hex: 0xFF6B6B)
 }
 
@@ -31,7 +63,7 @@ struct CardStyle: ViewModifier {
         content
             .padding(.horizontal, 18).padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-            .glassEffect(highlighted ? .regular.tint(Theme.accent.opacity(0.22)).interactive() : .regular.interactive(),
+            .glassEffect(highlighted ? .regular.tint(Theme.fill.opacity(0.3)).interactive() : .regular.interactive(),
                          in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
@@ -50,9 +82,9 @@ struct GlassBackground: View {
                 [0, 0.5], [0.6, 0.45], [1, 0.5],
                 [0, 1], [0.5, 1], [1, 1],
             ], colors: [
-                Color(hex: 0x0A2A1D), Theme.bg, Color(hex: 0x06261F),
-                Theme.bg, Color(hex: 0x0B1F18), Theme.bg,
-                Color(hex: 0x061A14), Theme.bg, Color(hex: 0x0D3324),
+                Theme.deep, Theme.bg, Theme.deep.opacity(0.8),
+                Theme.bg, Theme.mid.opacity(0.35), Theme.bg,
+                Theme.deep.opacity(0.7), Theme.bg, Theme.mid.opacity(0.6),
             ])
             .opacity(0.9)
         }

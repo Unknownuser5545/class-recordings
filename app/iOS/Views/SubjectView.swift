@@ -4,6 +4,8 @@ struct SubjectView: View {
     @EnvironmentObject var lib: Library
     @EnvironmentObject var player: Player
     let subjectID: String
+    @State private var query = ""
+    @State private var searching = false
 
     var body: some View {
         if let sub = lib.subject(subjectID) {
@@ -15,6 +17,7 @@ struct SubjectView: View {
                         Text("\(sub.sessions.count) recordings")
                             .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.top, 8)
                         HStack(spacing: 10) {
+                            if !searching {
                             Button("Jump to latest \u{2193}") {
                                 if let last = sub.sessions.last {
                                     withAnimation { proxy.scrollTo(last.id, anchor: .center) }
@@ -24,6 +27,10 @@ struct SubjectView: View {
                                 Button("Download all") {
                                     sub.sessions.forEach { lib.download($0, subject: sub.id) }
                                 }
+                            }
+                            }
+                            if sub.sessions.count > 1 {
+                                ExpandingSearch(text: $query, open: $searching, prompt: "Session number or date")
                             }
                         }
                         .buttonStyle(.glass)
@@ -37,11 +44,17 @@ struct SubjectView: View {
                         }
 
                         LazyVStack(spacing: 10) {
-                            ForEach(Array(sub.sessions.enumerated()), id: \.element.id) { i, s in
+                            ForEach(Array(sub.sessions.enumerated()).filter { matches($0.element) }, id: \.element.id) { i, s in
                                 SessionRow(subject: sub, session: s, index: i).id(s.id)
                             }
                         }
                         .padding(.top, 24)
+                        .animation(.smooth(duration: 0.3), value: query)
+
+                        if searching && !query.isEmpty && !sub.sessions.contains(where: matches) {
+                            Text("No recordings match \u{201C}\(query)\u{201D}.")
+                                .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.top, 8)
+                        }
                     }
                     .frame(maxWidth: 720)
                     .padding(.horizontal, 16).padding(.bottom, 32)
@@ -50,9 +63,22 @@ struct SubjectView: View {
             }
             .background(GlassBackground())
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.immediately)
         } else {
             Text("Not found").foregroundStyle(Theme.muted)
         }
+    }
+}
+
+extension SubjectView {
+    /// "12" or "session 12" matches the session number; anything else is looked for in the date ("nov", "11-20").
+    func matches(_ s: Session) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard searching, !q.isEmpty else { return true }
+        let num = q.replacingOccurrences(of: "session", with: "").trimmingCharacters(in: .whitespaces)
+        if let n = Int(num) { return s.n == n }
+        let us = s.date.count == 10 ? "\(s.date.dropFirst(5))-\(s.date.prefix(4))" : ""   // MM-dd-yyyy
+        return Fmt.date(s.date).lowercased().contains(q) || s.date.contains(q) || us.contains(q)
     }
 }
 

@@ -5,23 +5,27 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var link = ""
     @State private var key = ""
-    @State private var confirmRemove = false
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Toggle("Download all recordings automatically", isOn: $lib.autoDownload)
+                        .toggleStyle(SquashToggleStyle())
                 } footer: {
                     Text(lib.autoDownload
                          ? "New recordings download by themselves when you open the app."
                          : "Pick recordings yourself with the arrow next to each one.")
                 }
 
-                Section("On this phone") {
+                Section {
                     LabeledContent("Recordings", value: "\(lib.downloadedCount) of \(lib.totalCount)")
                     LabeledContent("Space used", value: Fmt.bytes(lib.bytesOnPhone))
-                    Button("Remove all downloads", role: .destructive) { confirmRemove = true }
+                    HoldToConfirmButton(title: "Hold to remove all downloads") { lib.removeAll() }
+                } header: {
+                    Text("On this phone")
+                } footer: {
+                    Text("You can download them again any time.")
                 }
 
                 Section {
@@ -54,12 +58,6 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { link = lib.folderID; key = lib.apiKey }
-            .confirmationDialog("Remove every recording from this phone?", isPresented: $confirmRemove,
-                                titleVisibility: .visible) {
-                Button("Remove all", role: .destructive) { lib.removeAll() }
-            } message: {
-                Text("You can download them again any time.")
-            }
         }
         .preferredColorScheme(.dark)
     }

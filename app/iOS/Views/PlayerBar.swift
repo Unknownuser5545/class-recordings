@@ -81,7 +81,7 @@ struct PlayerBar: View {
                 }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
-                .tint(Theme.accent)
+                .tint(Theme.fill)
                 .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
                 Spacer()
                 ctl("goforward.10", "Forward 10 seconds", size: 28) { player.skip(player.step) }
