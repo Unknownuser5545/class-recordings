@@ -2,7 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject var lib: Library
-    @State private var showSettings = false
+    @Binding var showSettings: Bool
     @State private var pull: CGFloat = 0          // how far the list is pulled down
     @State private var armed = false              // pulled far enough to refresh
     @State private var dragging = false
@@ -76,7 +76,6 @@ struct HomeView: View {
                     .accessibilityLabel("Settings")
             }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
     }
 }
 

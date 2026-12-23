@@ -9,7 +9,8 @@ enum Links {
 /// Colour palettes. Change `Palette.active` to switch the whole app.
 /// Each palette is six shades, darkest to lightest (from Ahmed's palette image),
 /// except `zainabGreen`, which is the original look (dark with green, from the website).
-struct Palette {
+struct Palette: Identifiable, Equatable {
+    var id: String { name }
     var name: String
     var bg: UInt32          // app background
     var deep: UInt32        // glows, tracks, borders
@@ -19,7 +20,8 @@ struct Palette {
     var text: UInt32        // main text
     var muted: UInt32       // secondary text
 
-    static let active = burgundyRose
+    /// In the order shown in Settings.
+    static let all = [burgundyRose, smokyLavender, warmMocha, forestOlive, midnightSlate, zainabGreen]
 
     static let burgundyRose = Palette(name: "Burgundy Rose", bg: 0x1D1015, deep: 0x421B29, mid: 0x702B40,
                                       fill: 0xA64C61, accent: 0xD28B96, text: 0xF1DDE0, muted: 0xB8A0A5)
@@ -36,16 +38,30 @@ struct Palette {
                                      fill: 0x00D179, accent: 0x00D179, text: 0xF2F3F5, muted: 0x9AA0AA)
 }
 
+/// The colours the user picked in Settings (Burgundy Rose until they change it).
+@MainActor
+final class ThemeStore: ObservableObject {
+    static let shared = ThemeStore()
+    @Published var palette: Palette {
+        didSet { UserDefaults.standard.set(palette.name, forKey: "palette") }
+    }
+    private init() {
+        let saved = UserDefaults.standard.string(forKey: "palette")
+        palette = Palette.all.first { $0.name == saved } ?? .burgundyRose
+    }
+}
+
+@MainActor
 enum Theme {
-    private static let p = Palette.active
-    static let bg = Color(hex: p.bg)
-    static let text = Color(hex: p.text)
-    static let muted = Color(hex: p.muted)
-    static let accent = Color(hex: p.accent)
-    static let fill = Color(hex: p.fill)
-    static let deep = Color(hex: p.deep)
-    static let mid = Color(hex: p.mid)
-    static let track = Color(hex: p.deep).opacity(0.9)
+    private static var p: Palette { ThemeStore.shared.palette }
+    static var bg: Color { Color(hex: p.bg) }
+    static var text: Color { Color(hex: p.text) }
+    static var muted: Color { Color(hex: p.muted) }
+    static var accent: Color { Color(hex: p.accent) }
+    static var fill: Color { Color(hex: p.fill) }
+    static var deep: Color { Color(hex: p.deep) }
+    static var mid: Color { Color(hex: p.mid) }
+    static var track: Color { Color(hex: p.deep).opacity(0.9) }
     static let danger = Color(hex: 0xFF6B6B)
 }
 

@@ -27,7 +27,6 @@ struct ZainabRecordingsApp: App {
                 .environmentObject(library)
                 .environmentObject(player)
                 .preferredColorScheme(.dark)
-                .tint(Theme.accent)
                 .task { await library.refresh(); await Downloader.shared.syncStates() }
                 .onChange(of: phase) { _, p in
                     if p == .active { Haptics.start(); Task { await library.refresh() } }
@@ -38,9 +37,21 @@ struct ZainabRecordingsApp: App {
 
 struct RootView: View {
     @EnvironmentObject var player: Player
+    @ObservedObject private var theme = ThemeStore.shared
+    @State private var showSettings = false
+
     var body: some View {
+        content
+            .tint(Theme.accent)
+            .id(theme.palette.id)               // redraw every screen in the new colours
+            .animation(.easeInOut(duration: 0.35), value: theme.palette.id)
+            // Outside the redraw, so Settings stays open while you pick colours.
+            .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+
+    private var content: some View {
         NavigationStack {
-            HomeView()
+            HomeView(showSettings: $showSettings)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if player.current != nil {

@@ -3,12 +3,41 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var lib: Library
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var theme = ThemeStore.shared
     @State private var link = ""
     @State private var key = ""
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Colours") {
+                    ForEach(Palette.all) { p in
+                        Button {
+                            Haptics.press(0.7)
+                            withAnimation(.easeInOut(duration: 0.35)) { theme.palette = p }
+                        } label: {
+                            HStack(spacing: 12) {
+                                HStack(spacing: -6) {
+                                    ForEach([p.bg, p.deep, p.fill, p.accent, p.text], id: \.self) { c in
+                                        Circle().fill(Color(hex: c)).frame(width: 22, height: 22)
+                                            .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1))
+                                    }
+                                }
+                                Text(p.name).foregroundStyle(Theme.text)
+                                Spacer()
+                                if p == theme.palette {
+                                    Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(Theme.accent)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(p == theme.palette ? .isSelected : [])
+                    }
+                }
+
                 Section {
                     Toggle("Download all recordings automatically", isOn: $lib.autoDownload)
                         .toggleStyle(SquashToggleStyle())
@@ -59,6 +88,7 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { link = lib.folderID; key = lib.apiKey }
         }
+        .tint(Theme.accent)
         .preferredColorScheme(.dark)
     }
 }
