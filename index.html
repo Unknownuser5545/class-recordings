@@ -78,6 +78,19 @@
   .card.playing{border-color:var(--accent);background:rgba(0,209,121,0.08)}
   .card.playing .right{color:var(--accent)}
   .card.off{opacity:.45;cursor:default}
+  .row{display:flex;gap:10px;align-items:stretch}
+  .row .card{flex:1;min-width:0}
+  .dl{
+    flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    width:68px;background:var(--panel);border:1px solid var(--border);border-radius:14px;
+    color:var(--accent);text-decoration:none;font-size:0.72rem;
+  }
+  .dl svg{width:24px;height:24px}
+  .dl span{color:var(--muted)}
+  .dl:active{border-color:var(--accent)}
+  @media (hover:hover){.dl:hover{border-color:var(--accent)}}
+  .dl-top{flex-direction:row;width:fit-content;min-height:44px;border-radius:999px;margin:14px auto 0;padding:10px 16px;gap:8px;font-size:0.95rem;font-weight:600}
+  .dl-top span{font-weight:400}
   .card.off:active{border-color:var(--border)}
 
   .eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:8px;vertical-align:-1px}
@@ -315,25 +328,52 @@
   }
 
   /* ---------------- views ---------------- */
+  // "Download all" opens the subject's Google Drive folder, where Drive's own
+  // Download button zips the whole folder (a static site can't zip Drive files itself).
+  var DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/>' +
+    '<path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>';
+  function folderSize(sub) {
+    var b = 0;
+    sub.sessions.forEach(function (s) { if (s.drive) b += s.bytes || 0; });
+    return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB';
+  }
+  function dlLink(sub, top) {
+    if (!sub.folder) return '';
+    return '<a class="dl' + (top ? ' dl-top' : '') + '" target="_blank" rel="noopener" ' +
+      'href="https://drive.google.com/drive/folders/' + encodeURIComponent(sub.folder) + '" ' +
+      'aria-label="Download all ' + esc(sub.name) + ' recordings (' + folderSize(sub) + ')" ' +
+      'title="Download all ' + esc(sub.name) + ' recordings">' + DL_ICON +
+      (top ? 'Download all <span>' + folderSize(sub) + '</span>' : '<span>' + folderSize(sub) + '</span>') + '</a>';
+  }
+
   function renderHome() {
     var h = '<h1>' + esc(data.title) + '</h1><p class="sub">Audio recordings</p><div class="list">';
     data.subjects.forEach(function (sub) {
-      h += '<a class="card" href="#' + esc(sub.id) + '"><span><span class="name">' + esc(sub.name) +
+      h += '<div class="row"><a class="card" href="#' + esc(sub.id) + '"><span><span class="name">' + esc(sub.name) +
            '</span><span class="meta" style="display:block">' + count(sub) + ' recordings</span></span>' +
-           '<span class="arrow">&rsaquo;</span></a>';
+           '<span class="arrow">&rsaquo;</span></a>' + dlLink(sub, false) + '</div>';
     });
     view.innerHTML = h + '</div>';
   }
 
   function renderSubject(sub) {
     var h = '<a class="back" href="#">&larr; Back</a><h1>' + esc(sub.name) + '</h1><p class="sub">' +
-            count(sub) + ' recordings</p><button class="jump" id="jump">Jump to latest &darr;</button><div class="list">';
+            count(sub) + ' recordings' + (data.driveKey ? '' : ' &middot; tap one to play it on Google Drive') + '</p>' + dlLink(sub, true) + '<button class="jump" id="jump">Jump to latest &darr;</button><div class="list">';
     sub.sessions.forEach(function (s, i) {
       var label = 'Session ' + s.n;
       if (!playable(s)) {
         h += '<div class="card off" aria-disabled="true"><span><span class="name">' + label +
              '</span><span class="meta" style="display:block">' + fmtDate(s.date) + '</span></span>' +
              '<span class="right">Not available</span></div>';
+      } else if (embedded(s)) {
+        // Drive's embedded player doesn't play on iPhone Safari, and Google blocks other sites'
+        // <audio> from streaming Drive files, so open the recording on Google Drive itself.
+        // Setting driveKey (a Google API key) switches back to the site's own player.
+        h += '<a class="card" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' +
+             encodeURIComponent(s.drive) + '/view"><span><span class="name">' + label +
+             '</span><span class="meta" style="display:block">' + fmtDate(s.date) +
+             '</span></span><span class="right">' + fmtLen(s.dur) + ' &#9654;</span></a>';
       } else {
         h += '<button class="card" data-i="' + i + '"><span><span class="name"><span class="eq" hidden><i></i><i></i><i></i></span>' +
              label + '</span><span class="meta" style="display:block">' + fmtDate(s.date) +
@@ -343,7 +383,7 @@
     view.innerHTML = h + '</div>';
     markPlaying();
     $('jump').addEventListener('click', function () {
-      var cards = view.querySelectorAll('button.card');
+      var cards = view.querySelectorAll('button.card, a.card');
       if (cards.length) cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   }
