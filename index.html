@@ -102,6 +102,45 @@
   @keyframes eq{0%,100%{height:3px}50%{height:12px}}
   @media (prefers-reduced-motion:reduce){body.is-playing .card.playing .eq i{animation:none}}
 
+  /* Skeleton while the list loads; the shimmer band then sweeps across and reveals the real list */
+  .sk{background:var(--panel);border:1px solid var(--border);border-radius:14px;min-height:68px;position:relative;overflow:hidden}
+  .sk-title{height:34px;min-height:0;width:62%;margin:0 auto;border-radius:10px}
+  .sk-sub{height:14px;width:34%;margin:12px auto 0;border-radius:7px;min-height:0}
+  .sk::after,.handoff::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%);
+    background-size:250% 100%;animation:shimmer 1.3s linear infinite;
+  }
+  @keyframes shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+  .handoff{position:relative}
+  .handoff > *{
+    -webkit-mask-image:linear-gradient(100deg,#000 40%,transparent 60%);
+    mask-image:linear-gradient(100deg,#000 40%,transparent 60%);
+    -webkit-mask-size:250% 100%;mask-size:250% 100%;
+    animation:handoff .7s cubic-bezier(.3,.7,.2,1) both;
+  }
+  .handoff::after{animation:shimmer .7s cubic-bezier(.3,.7,.2,1) 1 both;background-size:250% 100%}
+  @keyframes handoff{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+
+  /* Page change grows out of the spot you tapped */
+  .grow{animation:grow .42s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes grow{
+    from{clip-path:circle(0 at var(--ox,50%) var(--oy,0));opacity:.4}
+    to{clip-path:circle(150vmax at var(--ox,50%) var(--oy,0));opacity:1}
+  }
+
+  /* Magnetic buttons (mouse only): the button leans toward the pointer, its label leans further */
+  .mag,.mag > *{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .mag.near,.mag.near > *{transition:transform .08s linear}
+  .mag > *{display:inline-block}
+
+  @media (prefers-reduced-motion:reduce){
+    .sk::after,.handoff::after{animation:none}
+    .handoff > *{animation:none;-webkit-mask-image:none;mask-image:none}
+    .grow{animation:none}
+    .mag,.mag > *{transform:none!important}
+  }
+
   .back{
     position:fixed;
     top:calc(14px + env(safe-area-inset-top));
@@ -220,7 +259,10 @@
 </style>
 </head>
 <body>
-  <div id="view" class="wrap"></div>
+  <div id="view" class="wrap" aria-busy="true">
+    <div class="sk sk-title"></div><div class="sk sk-sub"></div>
+    <div class="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  </div>
 
   <div class="player" id="player" hidden>
     <div class="player-in">
@@ -340,7 +382,7 @@
   }
   function dlLink(sub, top) {
     if (!sub.folder) return '';
-    return '<a class="dl' + (top ? ' dl-top' : '') + '" target="_blank" rel="noopener" ' +
+    return '<a class="dl mag' + (top ? ' dl-top' : '') + '" target="_blank" rel="noopener" ' +
       'href="https://drive.google.com/drive/folders/' + encodeURIComponent(sub.folder) + '" ' +
       'aria-label="Download all ' + esc(sub.name) + ' recordings (' + folderSize(sub) + ')" ' +
       'title="Download all ' + esc(sub.name) + ' recordings">' + DL_ICON +
@@ -358,8 +400,8 @@
   }
 
   function renderSubject(sub) {
-    var h = '<a class="back" href="#">&larr; Back</a><h1>' + esc(sub.name) + '</h1><p class="sub">' +
-            count(sub) + ' recordings' + (data.driveKey ? '' : ' &middot; tap one to play it on Google Drive') + '</p>' + dlLink(sub, true) + '<button class="jump" id="jump">Jump to latest &darr;</button><div class="list">';
+    var h = '<a class="back mag" href="#"><span>&larr; Back</span></a><h1>' + esc(sub.name) + '</h1><p class="sub">' +
+            count(sub) + ' recordings' + (data.driveKey ? '' : ' &middot; tap one to play it on Google Drive') + '</p>' + dlLink(sub, true) + '<button class="jump mag" id="jump"><span>Jump to latest &darr;</span></button><div class="list">';
     sub.sessions.forEach(function (s, i) {
       var label = 'Session ' + s.n;
       if (!playable(s)) {
@@ -388,12 +430,55 @@
     });
   }
 
+  var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var tapAt = null; // where the last tap/click was, so the next page grows out of that spot
+  document.addEventListener('pointerdown', function (e) {
+    tapAt = { x: e.clientX, y: e.clientY, t: Date.now() };
+  }, true);
+
   function route() {
     if (!data) return;
     var m = (location.hash || '').match(/^#\/?([a-z0-9-]+)/);
     var sub = m && byId[m[1]];
     if (sub) renderSubject(sub); else renderHome();
     window.scrollTo(0, 0);
+    if (reduceMotion) return;
+    var r = view.getBoundingClientRect();
+    var fresh = tapAt && Date.now() - tapAt.t < 1500;
+    view.style.setProperty('--ox', (fresh ? tapAt.x - r.left : r.width / 2) + 'px');
+    view.style.setProperty('--oy', (fresh ? tapAt.y - r.top : 0) + 'px');
+    tapAt = null;
+    view.classList.remove('grow', 'handoff');
+    void view.offsetWidth;
+    view.classList.add('grow');
+  }
+  view.addEventListener('animationend', function (e) {
+    if (e.target === view) view.classList.remove('grow');
+    else if (e.target.parentNode === view) view.classList.remove('handoff');
+  });
+
+  // Magnetic buttons: only with a mouse, never on touch screens.
+  if (!reduceMotion && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    var magEl = null;
+    var unmag = function (el) {
+      el.classList.remove('near');
+      el.style.transform = '';
+      Array.prototype.forEach.call(el.children, function (c) { c.style.transform = ''; });
+    };
+    document.addEventListener('pointermove', function (e) {
+      var el = e.target.closest ? e.target.closest('.mag') : null;
+      if (magEl && magEl !== el) unmag(magEl);
+      magEl = el;
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      el.classList.add('near');
+      el.style.transform = 'translate(' + dx * 0.18 + 'px,' + dy * 0.25 + 'px)';
+      Array.prototype.forEach.call(el.children, function (c) {
+        c.style.transform = 'translate(' + dx * 0.12 + 'px,' + dy * 0.15 + 'px)';
+      });
+    });
+    document.addEventListener('pointerleave', function () { if (magEl) { unmag(magEl); magEl = null; } });
   }
 
   function markPlaying() {
@@ -598,13 +683,23 @@
 
   window.addEventListener('hashchange', route);
 
+  var started = Date.now();
   fetch('recordings.json', { cache: 'no-cache' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
       data = d;
       d.subjects.forEach(function (s) { byId[s.id] = s; });
       bindMediaSession();
-      route();
+      var reveal = function () {
+        route();
+        view.removeAttribute('aria-busy');
+        if (reduceMotion) return;
+        view.classList.remove('grow');
+        view.classList.add('handoff');
+      };
+      // Let the skeleton show for a moment so the reveal reads as a handoff, not a flash.
+      var waited = Date.now() - started;
+      if (waited < 350 && !reduceMotion) setTimeout(reveal, 350 - waited); else reveal();
     })
     .catch(function () {
       view.innerHTML = '<h1>Class Recordings</h1><p class="sub">Could not load the list. Refresh to try again.</p>';
