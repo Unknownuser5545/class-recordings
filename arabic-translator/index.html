@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arabic to English, live</title>
+<meta name="claude:search" content="A live Arabic to English translator that translates as you type or paste. It guesses the dialect, such as Egyptian, Levantine, Gulf, Iraqi, Maghrebi or classical Arabic, and shows the words that gave it away. Big right-to-left Arabic box on top, English below, with copy, read-aloud and a recent list. Similar to a phone translation app.">
+<meta name="theme-color" content="#14205a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f4f8,#0a0f26);
+--ink:light-dark(#141a33,#e9ecf7);
+--soft:light-dark(#5a6283,#a3abcb);
+--card:light-dark(#ffffff,#121a3d);
+--line:light-dark(#dde1ee,#243067);
+--band:#14205a;
+--gold:#e8b64c;
+--accent:light-dark(#1f3fd1,#8ea6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) max(16px,env(safe-area-inset-right)) 54px max(16px,env(safe-area-inset-left))}
+header .in{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:700;letter-spacing:-.01em}
+h1 span{display:block;font:700 clamp(26px,6vw,36px)/1.2 Amiri,serif;color:var(--gold);direction:rtl}
+header p{margin:6px 0 0;color:#c9d0f0;font-size:15px}
+main{max-width:760px;margin:-38px auto 0;padding:0 max(14px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-right))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 24px rgb(10 20 60/.08)}
+.src{padding:6px 14px 10px}
+textarea{width:100%;min-height:150px;resize:vertical;border:0;outline:0;background:transparent;color:var(--ink);font:400 26px/1.8 Amiri,"Geeza Pro","Noto Naskh Arabic",serif;direction:rtl;text-align:right;padding:8px 2px}
+textarea::placeholder{color:var(--soft);opacity:.7}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 2px;min-height:34px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:14px;background:light-dark(#eef1fb,#1b2552);color:var(--ink)}
+.chip b{font-weight:700}
+.chip.dia{background:var(--gold);color:#241a00}
+.cues{font:15px/1.4 Amiri,serif;color:var(--soft);direction:rtl}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 2px;border-top:1px solid var(--line);margin-top:8px}
+button,select{font:600 15px "Hanken Grotesk",system-ui,sans-serif;min-height:44px;border-radius:12px;border:1px solid var(--line);background:light-dark(#f6f7fc,#18214a);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.main{background:var(--band);color:#fff;border-color:var(--band)}
+button.rec{background:#c62f4a;color:#fff;border-color:#c62f4a}
+button[hidden]{display:none}
+.out{margin-top:14px;padding:16px 18px 12px}
+.outhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+#dst{font-size:21px;line-height:1.5;min-height:70px;margin:8px 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+#dst.wait{opacity:.55}
+#dst .ph{color:var(--soft);font-size:17px}
+.err{color:#c62f4a;font-size:15px}
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:16px 4px 0;font-size:15px;color:var(--soft)}
+.opts label{display:flex;align-items:center;gap:8px;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--band)}
+h2{font-size:18px;margin:28px 4px 8px}
+#hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#hist li{padding:10px 14px;cursor:pointer}
+#hist .a{font:20px/1.6 Amiri,serif;direction:rtl;text-align:right;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#hist .e{font-size:15px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.note{font-size:13px;color:var(--soft);margin:22px 4px 0}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:r .7s linear infinite;display:none}
+.busy .spin{display:inline-block}
+@keyframes r{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="in"><div><h1>Arabic to English<span>ترجمة فورية</span></h1><p>Type, paste or speak. It translates as you go and guesses the dialect.</p></div></div></header>
+<main>
+  <section class="card src">
+    <textarea id="src" placeholder="اكتب أو الصق النص العربي هنا" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Arabic text"></textarea>
+    <div class="chips" id="chips" aria-live="polite"></div>
+    <div class="bar">
+      <button id="mic" type="button" hidden>Speak</button>
+      <button id="paste" type="button">Paste</button>
+      <button id="clear" type="button">Clear</button>
+    </div>
+  </section>
+
+  <section class="card out" aria-live="polite">
+    <div class="outhead"><span id="eng">English</span><span class="spin" aria-hidden="true"></span></div>
+    <div id="dst"><span class="ph">The English shows up here as you type.</span></div>
+    <div class="bar">
+      <button id="copy" type="button" class="main">Copy English</button>
+      <button id="say" type="button">Read aloud</button>
+      <button id="save" type="button">Keep in recent</button>
+    </div>
+  </section>
+
+  <div class="opts">
+    <label><input type="checkbox" id="strip"> Remove harakat before translating</label>
+    <label>Speech dialect
+      <select id="micLang" aria-label="Speech dialect">
+        <option value="ar-EG">Egyptian</option>
+        <option value="ar-SA">Saudi / Gulf</option>
+        <option value="ar-AE">Emirati</option>
+        <option value="ar-JO">Levantine (Jordan)</option>
+        <option value="ar-LB">Lebanese</option>
+        <option value="ar-IQ">Iraqi</option>
+        <option value="ar-MA">Moroccan</option>
+        <option value="ar-DZ">Algerian</option>
+      </select>
+    </label>
+  </div>
+
+  <h2>Recent</h2>
+  <ul id="hist"></ul>
+  <p class="note" id="note">The dialect label is a best guess from tell-tale words, shown so you can judge it. Translation uses Google Translate's free web service, with MyMemory as a backup when Google is busy.</p>
+</main>
+
+<script>
+{
+/* ---------- text helpers ---------- */
+const HARAKAT=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+const stripH=s=>s.replace(HARAKAT,'');
+const norm=s=>stripH(s).replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[گ]/g,'ك').replace(/[چ]/g,'ج').replace(/[ڤ]/g,'ف');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- dialect guess ---------- */
+/* weight 3 = strong sign of that dialect, 1 = shared with others */
+const D={
+ 'Egyptian':{w:{ازيك:3,ازيكم:3,ازيكو:3,عايز:3,عايزه:3,عاوز:3,عاوزه:3,دلوقتي:3,دلوقت:3,كده:3,كدا:3,النهارده:3,امبارح:2,بتاع:3,بتاعي:3,بتاعك:3,بتاعه:3,اوي:3,ده:2,دي:1,دول:3,ازاي:3,امتي:3,ليه:2,فين:1,ايه:2,مش:1,لسه:1,علشان:2,عشان:1,بقي:2,حاجه:2,خالص:2,معلش:2,اتفضل:1,ياعم:2,يابني:2,بكره:1,هنا:0,اهو:3,اهي:3,كمان:1,برضه:3,برضو:3,طب:2,ماعنديش:1,مفيش:3,ماليش:2,حضرتك:2,ياريت:1}},
+ 'Levantine':{w:{شو:3,هلق:3,هلأ:3,هلا:1,بدي:3,بدك:3,بدو:3,بدها:3,بدنا:3,بدكن:3,كتير:2,هيك:3,منيح:3,منيحه:3,ليش:1,وين:1,كيفك:2,كيفكن:3,هون:3,هونيك:3,مبارح:3,بكرا:3,رح:2,عم:2,تبع:2,تبعي:2,تبعك:2,ازا:2,اديش:3,قديش:3,هيدا:3,هيدي:3,هاد:2,هادا:2,هاي:1,منشان:3,مشان:3,لك:1,يعطيك:2,العافيه:0,مصاري:3,شي:1,كمان:1,حكي:2,بحكي:2,هلئ:3,تقبرني:3,ولو:0,زلمه:3,اسا:2}},
+ 'Gulf':{w:{شلونك:2,شلونكم:2,شلون:1,وايد:3,ابي:2,ابغي:3,ابغا:3,تبي:2,تبغي:3,يبي:2,يبغي:3,زين:1,شنو:1,الحين:3,هالحين:3,حيل:2,مب:3,مو:1,شفيك:2,شفيج:3,سوي:2,يسوي:2,سويت:2,سالفه:2,دحين:3,ياخي:1,يبه:3,اشوف:0,ترا:2,تراك:2,عاد:1,ودي:2,اكيد:0,هذي:1,ايش:2,وش:3,وشلون:3,كيذا:3,ذحين:3,يالله:0,حق:1,حقي:2}},
+ 'Iraqi':{w:{شكو:3,اكو:3,ماكو:3,هوايه:3,شكد:3,شلون:1,خوش:2,كلش:3,هسه:3,هسا:2,اريد:1,شنو:1,ليش:1,اشو:2,شبيك:3,ماكوش:3,جان:2,جا:1,اغاتي:3,عيوني:1,يمعود:3,لعد:3,بلكي:2,عوفه:3,اكلك:3,دا:1}},
+ 'Maghrebi':{w:{بزاف:3,واش:3,كيفاش:3,دابا:3,بغيت:3,بغا:3,بغينا:3,علاش:3,ديال:3,ديالي:3,ديالك:3,راني:3,راك:2,راه:2,نتا:3,نتي:2,واخا:3,مزيان:3,مزيانه:3,شحال:3,كاين:3,كاينه:3,ماكاينش:3,زعما:3,بلاصه:3,والو:3,غادي:3,غير:1,ماشي:1,بصح:3,برك:2,هاكا:3,هكا:2,شكون:3,فين:1,لاباس:3,بزاف:3,حنا:2,نشوفو:2,ياسر:2,برشا:3,توا:2,شنوه:3,اش:1,درت:2,ندير:3,تدير:3,يدير:3,خويا:3,بنادم:3}},
+ 'Standard / classical':{w:{الذي:2,التي:2,الذين:3,اللذين:3,اللاتي:3,سوف:3,لقد:3,لم:1,لن:1,انما:2,ليس:2,ذلك:2,هؤلاء:3,اولئك:3,حيث:2,قال:1,عن:0,ثم:1,اذ:2,اذا:1,ان:1,كان:1,يا:0,لكن:1,ايضا:2,حتي:1,عليه:1,رضي:3,صلي:2,وسلم:3,تعالي:3,حدثنا:3,اخبرنا:3,فان:2,فلما:3,لما:1,عندما:2,يجب:2,هذا:1,هذه:1,يريد:1,اريد:0}}
+};
+for(const k in D){const m={};for(const [w,v] of Object.entries(D[k].w)){const n=norm(w);m[n]=Math.max(m[n]||0,v)}D[k].w=m}
+function guessDialect(text){
+  const raw=text.trim(); if(!raw) return null;
+  const letters=(raw.match(/[\u0621-\u064A]/g)||[]).length;
+  if(letters<3) return null;
+  const har=(raw.match(/[\u064B-\u0652]/g)||[]).length;
+  const words=norm(raw).split(/[^\u0621-\u064A]+/).filter(Boolean);
+  const score={},cues={};
+  for(const k in D){score[k]=0;cues[k]=[]}
+  for(const w0 of words){
+    const cands=[w0]; if(/^[وف]./.test(w0)) cands.push(w0.slice(1));
+    for(const k in D){
+      for(const c of cands){ const v=D[k].w[c]; if(v){score[k]+=v; if(cues[k].length<4&&!cues[k].includes(c)) cues[k].push(c); break;} }
+    }
+  }
+  /* Levantine progressive "عم" + verb, Egyptian future "ه"/"ح" verbs are too loose to count alone */
+  if(har/letters>0.25) {score['Standard / classical']+=4; cues['Standard / classical'].unshift('harakat');}
+  const ranked=Object.entries(score).sort((a,b)=>b[1]-a[1]);
+  const [top,ts]=ranked[0],[,ss]=ranked[1];
+  if(ts<2) return {label:'Arabic',sure:'dialect unclear',cues:[]};
+  const sure= ts>=5&&ts>=ss*2 ? 'likely' : ts>ss ? 'maybe' : 'unclear';
+  if(sure==='unclear') return {label:ranked[0][0]+' or '+ranked[1][0],sure:'unclear',cues:[...cues[top],...cues[ranked[1][0]]].slice(0,4)};
+  return {label:top,sure,cues:cues[top]};
+}
+
+/* ---------- translation engines ---------- */
+const GT='https://translate.googleapis.com/translate_a/single';
+async function viaGoogle(text,signal){
+  const u=GT+'?client=gtx&sl=auto&tl=en&dt=t&q='+encodeURIComponent(text);
+  const r=await fetch(u,{signal});
+  if(!r.ok) throw new Error('google '+r.status);
+  const d=await r.json();
+  return {en:(d[0]||[]).map(s=>s[0]||'').join(''),lang:d[2]||''};
+}
+async function viaMyMemory(text,signal){
+  const u='https://api.mymemory.translated.net/get?langpair=ar%7Cen&q='+encodeURIComponent(text);
+  const r=await fetch(u,{signal});
+  if(!r.ok) throw new Error('mymemory '+r.status);
+  const d=await r.json();
+  if(d.quotaFinished||String(d.responseStatus)!=='200') throw new Error('mymemory quota');
+  return {en:d.responseData.translatedText,lang:'ar'};
+}
+let sampleFn=null;
+async function viaClaude(text,signal){
+  if(!sampleFn) throw new Error('no claude');
+  const p='Translate this Arabic into natural English. It may be Modern Standard, classical (Quran, hadith, fiqh) or a dialect such as Egyptian, Levantine, Gulf, Iraqi or Maghrebi: translate the dialect meaning, not word for word. Keep line breaks. Reply only with JSON {"en": string, "dialect": one of "Egyptian","Levantine","Gulf","Iraqi","Maghrebi","Standard / classical","Mixed or unclear"}.\n\nText:\n'+text;
+  const v=await sampleFn.json(p,{signal,modelTier:'default'});
+  return {en:String(v?.en??''),lang:'ar',dialect:v?.dialect?String(v.dialect):''};
+}
+const ENG={google:{name:'Google Translate',fn:viaGoogle,max:1800},mymemory:{name:'MyMemory',fn:viaMyMemory,max:480},claude:{name:'Claude',fn:viaClaude,max:4000}};
+const down={}; /* engine -> time it may be tried again */
+const cache=new Map();
+const LANGS={ar:'Arabic',ur:'Urdu',fa:'Persian',ps:'Pashto',en:'English',ku:'Kurdish',tr:'Turkish',hi:'Hindi'};
+
+function chunks(text,max){
+  const out=[];
+  for(const para of text.split('\n')){
+    if(para.length<=max){out.push(para);continue}
+    let cur='';
+    for(const s of (para.match(/[^.!?؟،,;؛:]+[.!?؟،,;؛:]*\s*|[.!?؟،,;؛:]+\s*/g)||[para]).map(x=>x.trim())){
+      if((cur+' '+s).length>max&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s;
+      while(cur.length>max){out.push(cur.slice(0,max));cur=cur.slice(max)}
+    }
+    out.push(cur);
+  }
+  return out;
+}
+async function translate(text,signal){
+  const order=['google','mymemory','claude'].filter(k=>!(down[k]>Date.now())&&(k!=='claude'||sampleFn));
+  let lastErr;
+  for(const k of order){
+    const e=ENG[k];
+    try{
+      if(k==='claude'){ /* one call keeps context and gives a dialect */
+        const key=k+'\u0001'+text;
+        if(!cache.has(key)) cache.set(key,await e.fn(text,signal));
+        return {...cache.get(key),engine:k};
+      }
+      const parts=chunks(text,e.max);
+      const res=await Promise.all(parts.map(async p=>{
+        if(!p.trim()) return {en:p,lang:''};
+        const key=k+'\u0001'+p;
+        if(cache.has(key)) return cache.get(key);
+        const r=await e.fn(p,signal); cache.set(key,r); return r;
+      }));
+      return {en:res.map(r=>r.en).join('\n'),lang:(res.find(r=>r.lang)||{}).lang||'',engine:k};
+    }catch(err){
+      if(err.name==='AbortError') throw err;
+      lastErr=err; down[k]=Date.now()+(k==='claude'?15000:60000);
+    }
+  }
+  throw lastErr||new Error('no engine');
+}
+
+/* ---------- page ---------- */
+const $=id=>document.getElementById(id);
+const src=$('src'),dst=$('dst'),chips=$('chips'),out=document.querySelector('.out');
+let timer=0,ctl=null,seq=0,last={src:'',en:''};
+
+function showChips(text,dialectFromEngine,lang){
+  const g=guessDialect(text);
+  if(!g){chips.innerHTML='';return}
+  let h='';
+  if(lang&&lang!=='ar') h+='<span class="chip">Language: <b>'+esc(LANGS[lang]||lang)+'</b></span>';
+  else if(dialectFromEngine) h+='<span class="chip dia">'+esc(dialectFromEngine)+' <small>(Claude)</small></span>';
+  else h+='<span class="chip dia"><b>'+esc(g.label)+'</b> · '+esc(g.sure)+'</span>';
+  if(g.cues.length&&!(lang&&lang!=='ar')) h+='<span class="cues">'+esc(g.cues.join('، '))+'</span>';
+  chips.innerHTML=h;
+}
+async function run(){
+  const raw=src.value;
+  try{localStorage.setItem('artr.draft',raw)}catch(e){}
+  if(!raw.trim()){dst.innerHTML='<span class="ph">The English shows up here as you type.</span>';chips.innerHTML='';last={src:'',en:''};return}
+  const text=$('strip').checked?stripH(raw):raw;
+  showChips(raw);
+  if(ctl) ctl.abort(); ctl=new AbortController();
+  const my=++seq; out.classList.add('busy'); dst.classList.add('wait');
+  try{
+    const r=await translate(text,ctl.signal);
+    if(my!==seq) return;
+    dst.textContent=r.en; last={src:raw,en:r.en};
+    $('eng').textContent='English · via '+ENG[r.engine].name;
+    showChips(raw,r.dialect,r.lang);
+  }catch(err){
+    if(err.name==='AbortError'||my!==seq) return;
+    dst.innerHTML='<span class="err">Couldn\u2019t reach a translator just now. Check your connection, then tap Paste or edit the text to try again.</span>';
+  }finally{ if(my===seq){out.classList.remove('busy');dst.classList.remove('wait')} }
+}
+function soon(){clearTimeout(timer);timer=setTimeout(run,sampleFn&&down.google>Date.now()?900:350)}
+src.addEventListener('input',soon);
+$('strip').addEventListener('change',()=>{cache.clear();run()});
+$('clear').addEventListener('click',()=>{src.value='';run();src.focus()});
+$('paste').addEventListener('click',async()=>{
+  try{const t=await navigator.clipboard.readText(); if(t){src.value=t;run()}}
+  catch(e){src.focus(); flash($('paste'),'Long-press the box to paste')}
+});
+function flash(b,msg){const o=b.dataset.t||b.textContent;b.dataset.t=o;b.textContent=msg;setTimeout(()=>b.textContent=o,1800)}
+$('copy').addEventListener('click',async()=>{
+  if(!last.en) return;
+  try{await navigator.clipboard.writeText(last.en);flash($('copy'),'Copied')}catch(e){flash($('copy'),'Copy blocked here')}
+});
+$('say').addEventListener('click',()=>{
+  if(!last.en||!('speechSynthesis' in window)) return flash($('say'),'Not available');
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(last.en); u.lang='en-US'; speechSynthesis.speak(u);
+});
+
+/* recent list */
+function loadHist(){try{return JSON.parse(localStorage.getItem('artr.hist')||'[]')}catch(e){return[]}}
+function drawHist(){
+  const h=loadHist();
+  $('hist').innerHTML=h.length?h.map((x,i)=>'<li class="card" data-i="'+i+'"><div class="a">'+esc(x.a)+'</div><div class="e">'+esc(x.e)+'</div></li>').join(''):'<li class="note">Tap \u201cKeep in recent\u201d to save a translation here. It stays on this phone only.</li>';
+}
+$('save').addEventListener('click',()=>{
+  if(!last.en) return;
+  const h=loadHist().filter(x=>x.a!==last.src); h.unshift({a:last.src,e:last.en}); 
+  try{localStorage.setItem('artr.hist',JSON.stringify(h.slice(0,25)))}catch(e){}
+  drawHist(); flash($('save'),'Kept');
+});
+$('hist').addEventListener('click',e=>{
+  const li=e.target.closest('li[data-i]'); if(!li) return;
+  const x=loadHist()[+li.dataset.i]; if(!x) return;
+  src.value=x.a; run(); window.scrollTo({top:0,behavior:'smooth'});
+});
+
+/* speech input (browser speech recognition) */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,base='';
+if(SR){
+  const mic=$('mic'); mic.hidden=false;
+  mic.addEventListener('click',()=>{
+    if(rec){rec.stop();return}
+    rec=new SR(); rec.lang=$('micLang').value; rec.interimResults=true; rec.continuous=true;
+    base=src.value?src.value.replace(/\s*$/,' '):'';
+    rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;src.value=base+t;soon()};
+    rec.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){mic.hidden=true;$('note').textContent='Voice input is not available here. The microphone key on your keyboard still works.'} };
+    rec.onend=()=>{rec=null;mic.textContent='Speak';mic.classList.remove('rec')};
+    try{rec.start();mic.textContent='Stop';mic.classList.add('rec')}catch(e){rec=null}
+  });
+}
+
+/* Claude engine, only when this page runs inside claude.ai */
+if(window.claude?.use){
+  window.claude.use('sample').then(s=>{ if(s){sampleFn=s; if(src.value.trim()) run();} }).catch(()=>{});
+}
+
+/* start */
+drawHist();
+try{const d=localStorage.getItem('artr.draft'); if(d&&!src.value){src.value=d}}catch(e){}
+try{const m=localStorage.getItem('artr.mic'); if(m) $('micLang').value=m}catch(e){}
+$('micLang').addEventListener('change',e=>{try{localStorage.setItem('artr.mic',e.target.value)}catch(_){}});
+if(src.value.trim()) run();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
