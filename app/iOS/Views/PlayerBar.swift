@@ -6,9 +6,16 @@ struct PlayerBar: View {
     @EnvironmentObject var player: Player
     @State private var dragging = false
     @State private var dragValue: Double = 0
+    // Swipe down to close: follows the finger 1:1, then decides from where the finger was heading.
+    @State private var pull: CGFloat = 0
+    @State private var barHeight: CGFloat = 200
+    @State private var pastLine = false
 
     var body: some View {
         VStack(spacing: 0) {
+            Capsule().fill(Theme.muted.opacity(0.5)).frame(width: 36, height: 5)
+                .padding(.top, -6).padding(.bottom, 8)
+                .accessibilityHidden(true)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -95,8 +102,41 @@ struct PlayerBar: View {
         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 10)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         .padding(.horizontal, 10).padding(.bottom, 4)
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+        .offset(y: pull)
+        .gesture(closeDrag)                     // the scrubber and buttons keep their own touches
         .onAppear { Haptics.playerIn() }                                 // bar lands
         .onChange(of: player.index) { _, _ in Haptics.roll() }           // session number rolls
+    }
+
+    /// Where the bar would end up if the finger kept going: offset + 0.3 s of its speed.
+    private func projected(_ v: DragGesture.Value) -> CGFloat {
+        max(0, v.translation.height) + 0.3 * max(0, v.velocity.height)
+    }
+    private var closeLine: CGFloat { barHeight * 0.55 }
+
+    private var closeDrag: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { v in
+                guard v.translation.height > abs(v.translation.width) || pull > 0 else { return }
+                pull = max(0, v.translation.height)        // 1:1, no resistance, never above its spot
+                let past = projected(v) > closeLine
+                if past != pastLine { pastLine = past; if past { Haptics.press(0.55) } }
+            }
+            .onEnded { v in
+                pastLine = false
+                if pull > 0 && projected(v) > closeLine {
+                    Haptics.playerOut()
+                    withAnimation(.smooth(duration: 0.3)) { pull = barHeight + 40 }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                        player.stop()
+                        pull = 0
+                    }
+                } else {
+                    withAnimation(.spring(duration: 0.45, bounce: 0.25)) { pull = 0 }
+                }
+            }
     }
 
     private var title: String {
