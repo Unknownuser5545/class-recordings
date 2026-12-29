@@ -33,6 +33,8 @@ struct HomeView: View {
                 }
                 .padding(.top, 16)
 
+                BooksSection().padding(.top, 28)
+
                 Link(destination: Links.website) { Label("Website", systemImage: "globe") }
                 .buttonStyle(.glass)
                 .tint(Theme.accent)

@@ -37,15 +37,20 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         }
     }
 
+    /// Stops every recording download. Book downloads are left alone.
     func cancelAll() {
-        session.getAllTasks { $0.forEach { $0.cancel() } }
+        session.getAllTasks { tasks in
+            tasks.filter { !(self.tag($0)?.id.hasPrefix(BookStore.tagPrefix) ?? false) }.forEach { $0.cancel() }
+        }
     }
 
     /// After launch: mark recordings that are still downloading.
     func syncStates() async {
         let tasks = await session.allTasks
         let ids = tasks.filter { $0.state == .running || $0.state == .suspended }.compactMap { tag($0)?.id }
-        await MainActor.run { ids.forEach { Library.shared.downloadQueued($0) } }
+        await MainActor.run {
+            ids.forEach { $0.hasPrefix(BookStore.tagPrefix) ? BookStore.shared.downloadQueued($0) : Library.shared.downloadQueued($0) }
+        }
     }
 
     private func tag(_ t: URLSessionTask) -> Tag? {
@@ -59,20 +64,25 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard let id = tag(downloadTask)?.id, totalBytesExpectedToWrite > 0 else { return }
         let p = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
-        Task { @MainActor in Library.shared.downloadProgress(id, p) }
+        Task { @MainActor in
+            if id.hasPrefix(BookStore.tagPrefix) { BookStore.shared.downloadProgress(id, p) }
+            else { Library.shared.downloadProgress(id, p) }
+        }
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let t = tag(downloadTask) else { return }
+        let isBook = t.id.hasPrefix(BookStore.tagPrefix)
         let http = downloadTask.response as? HTTPURLResponse
         let type = http?.value(forHTTPHeaderField: "Content-Type") ?? ""
         if let code = http?.statusCode, !(200..<300).contains(code) {
-            Task { @MainActor in Library.shared.downloadFinished(t.id, error: "Google Drive error \(code)") }
+            finish(t.id, error: isBook ? "Download error \(code). Try again later." : "Google Drive error \(code)")
             return
         }
         if type.contains("text/html") {
             // Drive sent a web page instead of the file (not shared, or too many downloads today).
-            Task { @MainActor in Library.shared.downloadFinished(t.id, error: "Google Drive didn't allow this download. Try again later.") }
+            finish(t.id, error: isBook ? "The website sent a page instead of the book. Try again later."
+                                        : "Google Drive didn't allow this download. Try again later.")
             return
         }
         let dest = docs.appendingPathComponent(t.dest)
@@ -81,16 +91,24 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
             try? FileManager.default.removeItem(at: dest)
             try FileManager.default.moveItem(at: location, to: dest)
         } catch {
-            Task { @MainActor in Library.shared.downloadFinished(t.id, error: error.localizedDescription) }
+            finish(t.id, error: error.localizedDescription)
             return
         }
-        Task { @MainActor in Library.shared.downloadFinished(t.id, error: nil) }
+        finish(t.id, error: nil)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let error, let id = tag(task)?.id else { return }
         if (error as NSError).code == NSURLErrorCancelled { return }
-        Task { @MainActor in Library.shared.downloadFinished(id, error: error.localizedDescription) }
+        finish(id, error: error.localizedDescription)
+    }
+
+    /// Sends the result to the books or the recordings, depending on the tag.
+    private func finish(_ id: String, error: String?) {
+        Task { @MainActor in
+            if id.hasPrefix(BookStore.tagPrefix) { BookStore.shared.downloadFinished(id, error: error) }
+            else { Library.shared.downloadFinished(id, error: error) }
+        }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

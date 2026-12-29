@@ -18,6 +18,8 @@ struct ZainabRecordingsApp: App {
 
     init() {
         Haptics.start()
+        NewTag.start()
+        _ = BookStore.shared
         Downloader.shared.wake()
     }
 
@@ -39,6 +41,7 @@ struct RootView: View {
     @EnvironmentObject var player: Player
     @ObservedObject private var theme = ThemeStore.shared
     @State private var showSettings = false
+    @State private var whatsNew: [ChangeLog.Entry] = []
 
     var body: some View {
         content
@@ -47,6 +50,21 @@ struct RootView: View {
             .animation(.easeInOut(duration: 0.35), value: theme.palette.id)
             // Outside the redraw, so Settings stays open while you pick colours.
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .overlay {
+                if !whatsNew.isEmpty {
+                    ChangeLogPopup(entries: whatsNew) {
+                        ChangeLog.markSeen()
+                        withAnimation(.spring(duration: 0.3, bounce: 0)) { whatsNew = [] }
+                    }
+                }
+            }
+            .onAppear {
+                let unseen = ChangeLog.unseen
+                guard !unseen.isEmpty else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    withAnimation(.spring(duration: 0.4, bounce: 0.25)) { whatsNew = unseen }
+                }
+            }
     }
 
     private var content: some View {
