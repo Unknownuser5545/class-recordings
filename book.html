@@ -242,7 +242,7 @@ function setZoom(z) {
 }
 
 async function open() {
-  const task = pdfjsLib.getDocument({ url: book.pdf, disableAutoFetch: true, rangeChunkSize: 262144, wasmUrl: new URL('vendor/pdfjs/wasm/', location.href).href });
+  const task = pdfjsLib.getDocument({ url: book.pdf, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, wasmUrl: new URL('vendor/pdfjs/wasm/', location.href).href });
   task.onProgress = (p) => { if (p.total) setStatus('Opening the book…', p.loaded / p.total); };
   doc = await task.promise;
   count = doc.numPages;
