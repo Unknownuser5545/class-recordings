@@ -301,6 +301,21 @@
     input[type=range]{height:34px}
     .embed{height:140px}
   }
+  /* ---------- books ---------- */
+  .books-h{margin:36px 4px 0;font-size:1.35rem;font-weight:700;letter-spacing:-0.01em}
+  .book{display:flex;gap:14px;align-items:center;padding:14px;background:var(--panel);border:1px solid var(--border);border-radius:14px;margin-top:12px}
+  .book img{flex:none;width:64px;height:92px;object-fit:cover;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+  .book .info{flex:1;min-width:0}
+  .book .name{font-weight:600;font-size:1.05rem}
+  .book .urdu{margin-top:2px;font-size:1.05rem;color:var(--text);direction:rtl;text-align:left}
+  .book .meta{margin-top:3px;color:var(--muted);font-size:0.85rem}
+  .book .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .book .btns a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;font-size:0.92rem;font-weight:600;text-decoration:none}
+  .book .read{background:var(--accent);color:var(--on-accent)}
+  .book .read:active{background:var(--accent-hi)}
+  .book .get{border:1px solid var(--border);color:var(--accent)}
+  .book .get:active{border-color:var(--accent)}
+  .book .get svg{width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -342,6 +357,7 @@
 
   <audio id="audio" preload="metadata" playsinline></audio>
 
+<script src="books/books.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -442,7 +458,24 @@
            '</span><span class="meta" style="display:block">' + count(sub) + ' recordings</span></span>' +
            '<span class="arrow">&rsaquo;</span></a>' + dlLink(sub, false) + '</div>';
     });
-    view.innerHTML = h + '</div>';
+    view.innerHTML = h + '</div>' + renderBooks();
+  }
+
+  function renderBooks() {
+    var books = window.BOOKS || [];
+    if (!books.length) return '';
+    var h = '<h2 class="books-h">Books</h2>';
+    books.forEach(function (b) {
+      h += '<div class="book"><img src="' + esc(b.cover) + '" width="64" height="92" alt="" loading="lazy">' +
+           '<div class="info"><div class="name">' + esc(b.title) + '</div>' +
+           (b.urdu ? '<div class="urdu" lang="ur">' + esc(b.urdu) + '</div>' : '') +
+           '<div class="meta">' + esc(b.language) + ' &middot; ' + b.pages + ' pages &middot; ' +
+           (b.bytes / 1e6).toFixed(1) + ' MB</div>' +
+           '<div class="btns"><a class="read mag" href="book.html?b=' + encodeURIComponent(b.id) + '"><span>Read</span></a>' +
+           '<a class="get mag" href="' + esc(b.pdf) + '" download><span>' + DL_ICON + '</span><span>Download</span></a></div>' +
+           '</div></div>';
+    });
+    return h;
   }
 
   function renderSubject(sub) {

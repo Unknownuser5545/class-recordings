@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D1015">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<title>Book · Class Recordings</title>
+<style>
+  :root{
+    --bg:#1D1015;--panel:#2e151e;--text:#F1DDE0;--muted:#e0b0b7;
+    --accent:#D28B96;--accent-hi:#deacb4;--accent-rgb:210,139,150;--on-accent:#1D1015;
+    --border:#421B29;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0d0709;color:var(--text);overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%}
+  button,input{font:inherit;color:inherit}
+
+  /* Pages side by side in a scroll-snap strip. In a right-to-left book page 1 is on the right,
+     so swiping from left to right brings the next page. */
+  #pages{position:fixed;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;
+    scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #pages::-webkit-scrollbar{display:none}
+  #pages.rtl{direction:rtl}
+  .slide{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;
+    display:flex;align-items:center;justify-content:center;direction:ltr;position:relative;
+    padding:calc(64px + env(safe-area-inset-top)) 10px calc(70px + env(safe-area-inset-bottom))}
+  body.bare .slide{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .slide .sheet{position:relative;background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.6);max-width:100%;max-height:100%}
+  .slide canvas{display:block;width:100%;height:100%}
+  .slide .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b9a3a7;font-size:.9rem;background:#f3eeee}
+  /* Zoomed: the page is bigger than the screen and pans inside its slide. */
+  .slide.zoomed{overflow:auto;display:block;padding:calc(64px + env(safe-area-inset-top)) 0 calc(70px + env(safe-area-inset-bottom));touch-action:pan-x pan-y}
+  .slide.zoomed .sheet{max-width:none;max-height:none;margin:0 auto}
+
+  .bar{position:fixed;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;
+    padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));
+    transition:opacity .2s ease, transform .2s ease;pointer-events:none}
+  .bar > *{pointer-events:auto}
+  .top{top:0;padding-top:calc(10px + env(safe-area-inset-top));
+    background:linear-gradient(rgba(13,7,9,.85),rgba(13,7,9,0))}
+  .bottom{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));justify-content:center;
+    background:linear-gradient(rgba(13,7,9,0),rgba(13,7,9,.85))}
+  body.bare .top{opacity:0;transform:translateY(-100%)}
+  body.bare .bottom{opacity:0;transform:translateY(100%)}
+  .title{flex:1;min-width:0;text-align:center;font-weight:600;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .round{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:var(--panel);border:1px solid var(--border);cursor:pointer;text-decoration:none;color:var(--text)}
+  .round:active{border-color:var(--accent)}
+  .round svg{width:20px;height:20px}
+  .round:disabled{opacity:.35;cursor:default}
+  .pill{min-height:44px;padding:0 18px;border-radius:999px;background:var(--panel);border:1px solid var(--border);
+    font-weight:600;font-size:.95rem;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+  .pill:active{border-color:var(--accent)}
+  @media (hover:hover){.round:hover,.pill:hover{border-color:var(--accent)}}
+  .side{display:flex;gap:8px}
+
+  #goto{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+  #goto[hidden]{display:none}
+  #goto form{width:min(320px,86vw);background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:18px}
+  #goto h2{font-size:1.05rem}
+  #goto p{margin-top:4px;color:var(--muted);font-size:.88rem}
+  #goto input{width:100%;margin-top:12px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--border);
+    background:#1D1015;font-size:1.1rem;font-variant-numeric:tabular-nums}
+  #goto input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  #goto .row{display:flex;gap:10px;margin-top:14px}
+  #goto .row button{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--border);background:transparent;cursor:pointer;font-weight:600}
+  #goto .row .go{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+  #status{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);text-align:center;padding:24px}
+  #status[hidden]{display:none}
+  #status .bar2{width:200px;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+  #status .bar2 i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  #status a{color:var(--accent)}
+</style>
+</head>
+<body>
+  <div id="pages" aria-label="Pages"></div>
+
+  <div id="status"><div id="statusText">Opening the book…</div><div class="bar2"><i id="prog"></i></div></div>
+
+  <div class="bar top">
+    <a class="round" id="close" href="./" aria-label="Close book">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </a>
+    <div class="title" id="title" lang="ur"></div>
+    <a class="round" id="download" href="#" download aria-label="Download PDF">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+    </a>
+  </div>
+
+  <div class="bar bottom">
+    <div class="side">
+      <button class="round" id="zoomOut" aria-label="Zoom out" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+    <button class="pill" id="pageBtn" aria-label="Go to page">Page – of –</button>
+    <div class="side">
+      <button class="round" id="zoomIn" aria-label="Zoom in">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="goto" hidden>
+    <form id="gotoForm">
+      <h2>Go to page</h2>
+      <p id="gotoHint"></p>
+      <input id="gotoInput" type="number" inputmode="numeric" min="1" aria-label="Page number">
+      <div class="row"><button type="button" id="gotoCancel">Cancel</button><button type="submit" class="go">Go</button></div>
+    </form>
+  </div>
+
+<script src="books/books.js"></script>
+<script type="module">
+import * as pdfjsLib from './vendor/pdfjs/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.mjs';
+
+const $ = (id) => document.getElementById(id);
+const id = new URLSearchParams(location.search).get('b');
+const book = (window.BOOKS || []).find((b) => b.id === id) || (window.BOOKS || [])[0];
+const strip = $('pages'), statusEl = $('status');
+const KEY = 'book.page.' + book.id;
+const ZOOMS = [1, 1.6, 2.4, 3.5];
+
+document.title = book.title + ' · Class Recordings';
+$('title').textContent = book.urdu || book.title;
+$('download').href = book.pdf;
+if (book.rtl) strip.classList.add('rtl');
+// Back to the list the way you came, if you came from it.
+$('close').addEventListener('click', (e) => {
+  if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+    e.preventDefault(); history.back();
+  }
+});
+
+let doc, count = 0, current = 0, zoom = 0, pageRatio = 1.414;
+const slides = [], rendered = new Map();   // index -> {task, scale}
+
+function setStatus(text, frac) {
+  $('statusText').innerHTML = text;
+  if (frac != null) $('prog').style.width = Math.round(frac * 100) + '%';
+}
+
+// Size a page's white sheet to fit its slide at the current zoom.
+function sizeSheet(i) {
+  const s = slides[i], sheet = s.firstChild;
+  const cs = getComputedStyle(s);
+  const w = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const h = s.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let sw = Math.min(w, h / pageRatio), sh = sw * pageRatio;
+  const z = i === current ? ZOOMS[zoom] : 1;
+  sheet.style.width = sw * z + 'px';
+  sheet.style.height = sh * z + 'px';
+  return { w: sw * z, h: sh * z };
+}
+
+async function render(i) {
+  if (i < 0 || i >= count) return;
+  const size = sizeSheet(i);
+  // Sharp on the screen, capped so iPhone Safari doesn't run out of canvas memory.
+  let scale = Math.min(window.devicePixelRatio || 1, 3);
+  const maxPixels = 12e6;
+  if (size.w * size.h * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (size.w * size.h));
+  const want = Math.round(size.w * scale);
+  const old = rendered.get(i);
+  if (old && old.width === want) return;
+  if (old && old.task) old.task.cancel();
+  const entry = { width: want, task: null };
+  rendered.set(i, entry);
+  try {
+    const page = await doc.getPage(i + 1);
+    const base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: want / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    entry.task = page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport: vp, canvas });
+    await entry.task.promise;
+    if (rendered.get(i) !== entry) return;
+    const sheet = slides[i].firstChild;
+    sheet.querySelectorAll('canvas').forEach((c) => { c.width = 0; c.height = 0; c.remove(); });
+    sheet.querySelector('.num')?.remove();
+    sheet.appendChild(canvas);
+  } catch (e) {
+    if (e && e.name === 'RenderingCancelledException') return;
+    if (rendered.get(i) === entry) rendered.delete(i);
+  }
+}
+
+// Free pages far from the one being read, so a 489-page scan stays light.
+function release(i) {
+  const r = rendered.get(i);
+  if (!r) return;
+  if (r.task) r.task.cancel();
+  rendered.delete(i);
+  const sheet = slides[i].firstChild;
+  sheet.querySelectorAll('canvas').forEach((c) => { c.width = 0; c.height = 0; c.remove(); });
+  if (!sheet.querySelector('.num')) sheet.insertAdjacentHTML('beforeend', '<div class="num">' + (i + 1) + '</div>');
+}
+
+function refreshAround() {
+  for (const i of [...rendered.keys()]) if (Math.abs(i - current) > 2) release(i);
+  render(current).then(() => { render(current + 1); render(current - 1); });
+}
+
+function showPage() {
+  $('pageBtn').textContent = 'Page ' + (current + 1) + ' of ' + count;
+  $('pageBtn').setAttribute('aria-label', 'Page ' + (current + 1) + ' of ' + count + '. Go to page');
+  try { localStorage.setItem(KEY, String(current)); } catch (e) {}
+}
+
+function go(i, smooth) {
+  i = Math.max(0, Math.min(count - 1, i));
+  setZoom(0);
+  slides[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', inline: 'start', block: 'nearest' });
+  if (!smooth) { current = i; showPage(); refreshAround(); }
+}
+
+function setZoom(z) {
+  z = Math.max(0, Math.min(ZOOMS.length - 1, z));
+  if (z === zoom && slides[current]) return;
+  const s = slides[current];
+  const fx = s ? (s.scrollLeft + s.clientWidth / 2) / Math.max(1, s.scrollWidth) : .5;
+  const fy = s ? (s.scrollTop + s.clientHeight / 2) / Math.max(1, s.scrollHeight) : .5;
+  zoom = z;
+  $('zoomOut').disabled = zoom === 0;
+  $('zoomIn').disabled = zoom === ZOOMS.length - 1;
+  if (!s) return;
+  s.classList.toggle('zoomed', zoom > 0);
+  // While zoomed the strip stops snapping, so panning the page doesn't turn it.
+  strip.style.overflowX = zoom > 0 ? 'hidden' : 'auto';
+  sizeSheet(current);
+  s.scrollLeft = fx * s.scrollWidth - s.clientWidth / 2;
+  s.scrollTop = fy * s.scrollHeight - s.clientHeight / 2;
+  render(current);
+}
+
+async function open() {
+  const task = pdfjsLib.getDocument({ url: book.pdf, disableAutoFetch: true, rangeChunkSize: 262144, wasmUrl: new URL('vendor/pdfjs/wasm/', location.href).href });
+  task.onProgress = (p) => { if (p.total) setStatus('Opening the book…', p.loaded / p.total); };
+  doc = await task.promise;
+  count = doc.numPages;
+  const first = await doc.getPage(1);
+  const vp = first.getViewport({ scale: 1 });
+  pageRatio = vp.height / vp.width;
+  $('gotoHint').textContent = 'Type a page number from 1 to ' + count + '.';
+  $('gotoInput').max = count;
+
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('div');
+    s.className = 'slide';
+    s.dataset.i = i;
+    s.innerHTML = '<div class="sheet"><div class="num">' + (i + 1) + '</div></div>';
+    slides.push(s); frag.appendChild(s);
+  }
+  strip.appendChild(frag);
+  slides.forEach((_, i) => sizeSheet(i));
+  statusEl.hidden = true;
+
+  // Which page is on screen.
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+        const i = +e.target.dataset.i;
+        if (i !== current) {
+          current = i; showPage(); refreshAround();
+        }
+      }
+    }
+  }, { root: strip, threshold: [0.6] });
+  slides.forEach((s) => io.observe(s));
+
+  let saved = parseInt(localStorage.getItem(KEY) || '0', 10);
+  if (!(saved >= 0 && saved < count)) saved = 0;
+  current = saved;
+  requestAnimationFrame(() => go(saved, false));
+}
+
+// Controls
+$('zoomIn').addEventListener('click', () => setZoom(zoom + 1));
+$('zoomOut').addEventListener('click', () => setZoom(zoom - 1));
+$('pageBtn').addEventListener('click', () => {
+  $('goto').hidden = false; $('gotoInput').value = ''; $('gotoInput').focus();
+});
+$('gotoCancel').addEventListener('click', () => { $('goto').hidden = true; });
+$('goto').addEventListener('click', (e) => { if (e.target === $('goto')) $('goto').hidden = true; });
+$('gotoForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const n = parseInt($('gotoInput').value, 10);
+  if (n >= 1 && n <= count) { $('goto').hidden = true; go(n - 1, false); }
+  else $('gotoInput').select();
+});
+
+// Tap: show or hide the controls. Double-tap: zoom in where you are, or back out.
+let lastTap = 0, tapTimer = 0;
+strip.addEventListener('click', (e) => {
+  const now = Date.now();
+  if (now - lastTap < 300) {
+    clearTimeout(tapTimer); lastTap = 0;
+    setZoom(zoom > 0 ? 0 : 2);
+    return;
+  }
+  lastTap = now;
+  tapTimer = setTimeout(() => document.body.classList.toggle('bare'), 300);
+});
+
+// Keyboard on a computer: arrows follow the book's direction.
+document.addEventListener('keydown', (e) => {
+  if (!$('goto').hidden || !count) return;
+  const fwd = book.rtl ? 'ArrowLeft' : 'ArrowRight', back = book.rtl ? 'ArrowRight' : 'ArrowLeft';
+  if (e.key === fwd || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(current + 1, true); }
+  else if (e.key === back || e.key === 'PageUp') { e.preventDefault(); go(current - 1, true); }
+  else if (e.key === '+' || e.key === '=') setZoom(zoom + 1);
+  else if (e.key === '-') setZoom(zoom - 1);
+  else if (e.key === 'Escape') { if (zoom) setZoom(0); else $('close').click(); }
+});
+
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!count) return;
+    slides.forEach((_, i) => sizeSheet(i));
+    rendered.clear();
+    go(current, false);
+  }, 150);
+});
+
+open().catch((e) => {
+  setStatus('This book couldn\'t be opened here. <a href="' + book.pdf + '" download>Download the PDF</a> instead.', 0);
+  console.error(e);
+});
+</script>
+</body>
+</html>
