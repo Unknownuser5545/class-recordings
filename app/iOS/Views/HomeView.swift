@@ -23,7 +23,9 @@ struct HomeView: View {
                 Text("Audio recordings")
                     .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.top, 8)
 
-                DownloadPanel().padding(.top, 24)
+                ContinueCard().padding(.top, 24)
+
+                DownloadPanel().padding(.top, 16)
 
                 VStack(spacing: 10) {
                     ForEach(lib.catalog?.subjects ?? []) { sub in

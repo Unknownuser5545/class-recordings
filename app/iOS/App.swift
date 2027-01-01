@@ -29,7 +29,12 @@ struct ZainabRecordingsApp: App {
                 .environmentObject(library)
                 .environmentObject(player)
                 .preferredColorScheme(.dark)
-                .task { await library.refresh(); await Downloader.shared.syncStates() }
+                .task {
+                    player.restoreLast()            // last recording waits in the player, paused where you stopped
+                    await library.refresh()
+                    player.restoreLast()
+                    await Downloader.shared.syncStates()
+                }
                 .onChange(of: phase) { _, p in
                     if p == .active { Haptics.start(); Task { await library.refresh() } }
                 }

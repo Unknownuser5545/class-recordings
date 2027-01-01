@@ -30,6 +30,11 @@ final class Player: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var statusObs: NSKeyValueObservation?
     private var lastSaved: Double = 0
+    /// True when a recording is shown in the player but its audio isn't opened yet
+    /// (the last recording, put back at launch). Pressing play opens it at the saved spot.
+    private var waiting = false
+    /// "subjectID|sessionID" of the last recording played. Kept after the player is closed.
+    @Published private(set) var lastRef: String? = UserDefaults.standard.string(forKey: "lastPlayed")
     private var lib: Library { Library.shared }
 
     var current: Session? {
@@ -54,8 +59,10 @@ final class Player: ObservableObject {
     func play(subject: String, index i: Int) {
         guard let sub = lib.subject(subject), sub.sessions.indices.contains(i) else { return }
         let s = sub.sessions[i]
-        if isCurrent(s) { toggle(); return }
-        saveNow()
+        if isCurrent(s) && !waiting { toggle(); return }
+        if !waiting { saveNow() }
+        waiting = false
+        remember(subject: subject, session: s)
         if lib.isPreview {
             player.replaceCurrentItem(with: nil)
             subjectID = subject; index = i; duration = lib.duration(s); time = 0; isPlaying = false
@@ -102,6 +109,7 @@ final class Player: ObservableObject {
 
     func toggle() {
         guard current != nil else { return }
+        if waiting, let sid = subjectID { play(subject: sid, index: index); return }
         if isPlaying { pause() } else {
             try? AVAudioSession.sharedInstance().setActive(true)
             player.playImmediately(atRate: speed)
@@ -122,6 +130,7 @@ final class Player: ObservableObject {
         player.pause()
         saveNow()
         player.replaceCurrentItem(with: nil)
+        waiting = false
         statusObs = nil
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
         isPlaying = false
@@ -137,6 +146,10 @@ final class Player: ObservableObject {
     func skip(_ delta: Double) { seek(to: time + delta) }
 
     func seek(to t: Double) {
+        if waiting {                        // not opened yet: just move the saved spot
+            time = min(max(0, t), duration > 0 ? duration - 0.5 : .greatestFiniteMagnitude)
+            saveNow(); updateNowPlaying(); return
+        }
         let maxT = duration > 0 ? duration - 0.5 : .greatestFiniteMagnitude
         let target = min(max(0, t), maxT)
         time = target
@@ -153,6 +166,42 @@ final class Player: ObservableObject {
     func go(_ dir: Int) {
         guard let sid = subjectID, hasNeighbour(dir) else { return }
         play(subject: sid, index: index + dir)
+    }
+
+    // MARK: Continue where you stopped
+
+    /// The last recording played, if it's still in the list.
+    var last: (subject: Subject, index: Int)? {
+        guard let ref = lastRef else { return nil }
+        let parts = ref.split(separator: "|", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let sub = lib.subject(parts[0]),
+              let i = sub.sessions.firstIndex(where: { $0.id == parts[1] }) else { return nil }
+        return (sub, i)
+    }
+
+    /// Where you stopped in a recording, in seconds.
+    func savedTime(_ s: Session) -> Double { UserDefaults.standard.double(forKey: "pos-\(s.id)") }
+
+    /// Puts the last recording back in the player, paused at the spot you stopped.
+    /// Nothing streams or loads until you press play.
+    func restoreLast() {
+        guard current == nil, let l = last else { return }
+        let sub = l.subject, i = l.index
+        let s = sub.sessions[i]
+        subjectID = sub.id
+        index = i
+        duration = lib.duration(s)
+        time = savedTime(s)
+        isPlaying = false
+        status = nil
+        waiting = true
+        updateNowPlaying()
+    }
+
+    private func remember(subject: String, session s: Session) {
+        let ref = "\(subject)|\(s.id)"
+        lastRef = ref
+        UserDefaults.standard.set(ref, forKey: "lastPlayed")
     }
 
     // MARK: Internals
@@ -174,6 +223,10 @@ final class Player: ObservableObject {
 
     private func finished() {
         if let s = current { UserDefaults.standard.set(0.0, forKey: "pos-\(s.id)") }
+        // Finished this one: Continue moves on to the next session.
+        if let sid = subjectID, let sub = currentSubject, sub.sessions.indices.contains(index + 1) {
+            remember(subject: sid, session: sub.sessions[index + 1])
+        }
         isPlaying = false
         time = 0
         updateNowPlaying()

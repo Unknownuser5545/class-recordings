@@ -10,6 +10,10 @@ enum ChangeLog {
     }
 
     static let entries: [Entry] = [
+        Entry(id: 2, date: "January 1, 2027 · version 1.13", items: [
+            "New: Continue. The app remembers the last recording you played and where you stopped. It shows at the top of the first screen, and the player is ready below.",
+            "Press play and it carries on from that spot. When you finish a recording, Continue moves on to the next session.",
+        ]),
         Entry(id: 1, date: "December 28, 2026 · version 1.12", items: [
             "New: Books. The first one is Ayaat e Qurani Kay Shaan e Nuzool (Urdu, 489 pages). Download it once and read it any time, even with no internet.",
             "Book reader: pages turn right to left, like an Urdu book. Pinch or double-tap to zoom, tap the page number to jump to a page, and the grid button shows every page.",
