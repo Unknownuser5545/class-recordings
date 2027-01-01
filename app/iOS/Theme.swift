@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// Colours from the class-recordings site.
+/// The class-recordings website.
 enum Links {
     static let website = URL(string: "https://unknownuser5545.github.io/class-recordings/")!
-    static let repo = URL(string: "https://github.com/Unknownuser5545/class-recordings")!
 }
 
-/// Colour palettes. Change `Palette.active` to switch the whole app.
+/// Colour palettes. The one in use is picked in Settings (see `ThemeStore`).
 /// Each palette is six shades, darkest to lightest (from Ahmed's palette image),
 /// except `zainabGreen`, which is the original look (dark with green, from the website).
 struct Palette: Identifiable, Equatable {
@@ -72,7 +71,7 @@ extension Color {
     }
 }
 
-/// Liquid Glass card used for every row. Tinted green when it's the one playing.
+/// Liquid Glass card used for every row. Tinted with the palette's fill colour when it's the one playing.
 struct CardStyle: ViewModifier {
     var highlighted = false
     func body(content: Content) -> some View {
@@ -88,7 +87,7 @@ extension View {
     func card(highlighted: Bool = false) -> some View { modifier(CardStyle(highlighted: highlighted)) }
 }
 
-/// Dark background with soft green glows, so the glass has something to refract.
+/// Dark background with soft glows in the palette's colours, so the glass has something to refract.
 struct GlassBackground: View {
     var body: some View {
         ZStack {

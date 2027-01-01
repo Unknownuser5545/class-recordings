@@ -234,7 +234,7 @@ struct PullArrow: View {
 }
 
 /// "Download all" button that turns into its own progress bar while downloading.
-/// The green fills from the left as recordings come in; tap it again to stop.
+/// The fill grows from the left as recordings come in; tap it again to stop.
 struct DownloadProgressButton: View {
     var active: Int
     var progress: Double

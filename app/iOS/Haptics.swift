@@ -76,13 +76,13 @@ enum Haptics {
             ], relativeTime: 0, duration: duration)
         ]
         // Ticks get closer together and stronger as the bar fills.
-        var t = 0.0, k = 0
+        var t = 0.0
         while t < duration - 0.05 {
             let f = Float(t / duration)
             events.append(CHHapticEvent(eventType: .hapticTransient, parameters: [
                 .init(parameterID: .hapticIntensity, value: 0.3 + 0.6 * f), .init(parameterID: .hapticSharpness, value: 0.5 + 0.4 * f),
             ], relativeTime: t))
-            t += 0.16 - 0.1 * Double(f); k += 1
+            t += 0.16 - 0.1 * Double(f)
         }
         let curve = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
             .init(relativeTime: 0, value: 0.08), .init(relativeTime: duration * 0.7, value: 0.45),

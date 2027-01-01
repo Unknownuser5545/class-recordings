@@ -10,6 +10,10 @@ enum ChangeLog {
     }
 
     static let entries: [Entry] = [
+        Entry(id: 4, date: "January 1, 2027 · clean-up", items: [
+            "Behind-the-scenes clean-up: old, unused bits of code removed. Nothing should look different.",
+            "Fixed: after you close the player, Continue on the first screen shows how far you got again.",
+        ]),
         Entry(id: 3, date: "January 1, 2027 · version 1.14", items: [
             "Removed something by mistake? \u{201C}Remove from phone\u{201D} now shows Undo for 5 seconds at the bottom.",
             "Download all inside a class now counts down how many are left. Tap it again to stop.",

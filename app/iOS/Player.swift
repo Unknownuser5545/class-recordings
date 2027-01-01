@@ -276,12 +276,13 @@ final class Player: ObservableObject {
             MainActor.assumeIsolated { self?.pause() }; return .success }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in
             MainActor.assumeIsolated { self?.toggle() }; return .success }
-        c.skipBackwardCommand.preferredIntervals = [10]
-        c.skipForwardCommand.preferredIntervals = [10]
+        let step = self.step                    // same 10 s as the player's buttons
+        c.skipBackwardCommand.preferredIntervals = [NSNumber(value: step)]
+        c.skipForwardCommand.preferredIntervals = [NSNumber(value: step)]
         c.skipBackwardCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.skip(-10) }; return .success }
+            MainActor.assumeIsolated { self?.skip(-step) }; return .success }
         c.skipForwardCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.skip(10) }; return .success }
+            MainActor.assumeIsolated { self?.skip(step) }; return .success }
         c.nextTrackCommand.addTarget { [weak self] _ in
             MainActor.assumeIsolated { self?.go(1) }; return .success }
         c.previousTrackCommand.addTarget { [weak self] _ in

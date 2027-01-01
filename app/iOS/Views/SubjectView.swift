@@ -18,14 +18,14 @@ struct SubjectView: View {
                             .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.top, 8)
                         HStack(spacing: 10) {
                             if !searching {
-                            Button("Jump to latest \u{2193}") {
-                                if let last = sub.sessions.last {
-                                    withAnimation { proxy.scrollTo(last.id, anchor: .center) }
+                                Button("Jump to latest \u{2193}") {
+                                    if let last = sub.sessions.last {
+                                        withAnimation { proxy.scrollTo(last.id, anchor: .center) }
+                                    }
                                 }
-                            }
-                            if !lib.autoDownload || sub.sessions.contains(where: { !lib.isDownloaded($0, subject: sub.id) }) {
-                                SubjectDownloadButton(subject: sub)
-                            }
+                                if !lib.autoDownload || sub.sessions.contains(where: { !lib.isDownloaded($0, subject: sub.id) }) {
+                                    SubjectDownloadButton(subject: sub)
+                                }
                             }
                             if sub.sessions.count > 1 {
                                 ExpandingSearch(text: $query, open: $searching, prompt: "Session number or date")
@@ -199,7 +199,7 @@ struct SessionRow: View {
     }
 }
 
-/// Download status on the right of each row: arrow, ring with progress, or green tick.
+/// Download status on the right of each row: arrow, ring with progress, or tick.
 struct DownloadButton: View {
     let state: DownloadState
     let action: () -> Void
@@ -249,7 +249,7 @@ struct DownloadButton: View {
     }
 }
 
-/// Green tick for "on your phone". When a download finishes, the ring closes and the tick draws itself.
+/// Tick for "on your phone". When a download finishes, the ring closes and the tick draws itself.
 struct CheckDraw: View {
     var play: Bool
     @State private var ring: CGFloat = 1

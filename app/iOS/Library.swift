@@ -39,7 +39,7 @@ final class Library: ObservableObject {
     @Published var apiKey: String = UserDefaults.standard.string(forKey: "apiKey") ?? Library.defaultAPIKey {
         didSet { UserDefaults.standard.set(apiKey, forKey: "apiKey") }
     }
-    /// "Download everything" (default) vs pick recordings one by one.
+    /// "Download everything" vs pick recordings one by one (the default).
     @Published var autoDownload: Bool = UserDefaults.standard.object(forKey: "autoDownload") as? Bool ?? false {
         didSet { UserDefaults.standard.set(autoDownload, forKey: "autoDownload") }
     }

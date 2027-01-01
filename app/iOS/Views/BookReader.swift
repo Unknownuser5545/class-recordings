@@ -453,7 +453,6 @@ final class Thumbnails: ObservableObject, @unchecked Sendable {
         if let img = cache.object(forKey: i as NSNumber) { return img }
         return await withCheckedContinuation { cont in
             queue.async { [self] in
-                if Task.isCancelled { cont.resume(returning: nil); return }
                 if let img = cache.object(forKey: i as NSNumber) { cont.resume(returning: img); return }
                 let img = doc?.page(at: i)?.thumbnail(of: CGSize(width: 220, height: 314), for: .mediaBox)
                 if let img { cache.setObject(img, forKey: i as NSNumber) }

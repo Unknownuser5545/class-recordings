@@ -16,15 +16,9 @@ struct DriveSource {
 
     struct Item { var id: String; var name: String; var isFolder: Bool; var size: Int64 }
 
-    enum DriveError: LocalizedError {
+    /// Shown to people only through `plainWords`.
+    enum DriveError: Error {
         case notSetUp, http(Int), unreadable
-        var errorDescription: String? {
-            switch self {
-            case .notSetUp: return "The Google Drive folder isn't set up yet."
-            case .http(let c): return "Google Drive answered with error \(c). Check the folder is shared with \"Anyone with the link\"."
-            case .unreadable: return "Couldn't read the Google Drive folder."
-            }
-        }
     }
 
     /// Any error turned into plain words for the screen (no error codes).

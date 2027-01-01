@@ -4,6 +4,7 @@ import SwiftUI
 /// Tap it (or its play button) to carry on from that spot in the player below.
 struct ContinueCard: View {
     @EnvironmentObject var player: Player
+    @EnvironmentObject var lib: Library
 
     var body: some View {
         if let last = player.last {
@@ -12,7 +13,7 @@ struct ContinueCard: View {
             let isThis = player.isCurrent(s)
             let playing = isThis && player.isPlaying
             let t = isThis ? player.time : player.savedTime(s)
-            let d = isThis && player.duration > 0 ? player.duration : sub.sessions[i].dur
+            let d = isThis && player.duration > 0 ? player.duration : lib.duration(s)
             Button {
                 Haptics.press(0.8)
                 if isThis { player.toggle() } else { player.play(subject: sub.id, index: i) }
