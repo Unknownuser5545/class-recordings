@@ -43,8 +43,15 @@ struct HomeView: View {
                 .padding(.top, 24)
 
                 if lib.catalog == nil {
-                    Text(lib.isSetUp ? "Loading the recordings…" : "No recordings yet.")
-                        .foregroundStyle(Theme.muted).padding(.top, 40)
+                    VStack(spacing: 12) {
+                        Text(lib.isSetUp ? "Loading the recordings…" : "No recordings yet. Add the Google Drive folder in Settings.")
+                            .foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                        if !lib.isSetUp {
+                            Button("Open Settings") { showSettings = true }
+                                .buttonStyle(.glass).tint(Theme.accent)
+                        }
+                    }
+                    .padding(.top, 40)
                 }
             }
             .frame(maxWidth: 720)
@@ -109,24 +116,48 @@ struct DownloadPanel: View {
     @EnvironmentObject var lib: Library
     @State private var batchStartDone = 0     // recordings already on the phone when this batch started
     @State private var batchSize = 0          // most recordings seen downloading at once in this batch
+    @State private var justFinished = false   // a whole batch just landed: tick shows for a moment
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let done = lib.downloadedCount, total = lib.totalCount, active = lib.activeCount
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(done == total && total > 0 ? "All recordings are on your phone" : "\(done) of \(total) on your phone")
-                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
-                        .contentTransition(.numericText(value: Double(done)))
-                        .animation(.smooth, value: done)
-                        .onChange(of: done) { _, _ in Haptics.roll() }
+                    HStack(spacing: 6) {
+                        if justFinished {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Theme.accent)
+                                .symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion)
+                                .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                                .accessibilityLabel("Downloads finished")
+                        }
+                        Text(done == total && total > 0 ? "All recordings are on your phone" : "\(done) of \(total) on your phone")
+                            .contentTransition(.numericText(value: Double(done)))
+                            .animation(.smooth, value: done)
+                            .onChange(of: done) { _, _ in Haptics.roll() }
+                    }
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                     Text(subtitle(active: active))
                         .font(.system(size: 13)).foregroundStyle(lib.lastError == nil ? Theme.muted : Theme.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 if lib.refreshing { ProgressView().tint(Theme.muted) }
+                else if lib.refreshFailed {
+                    Button {
+                        Haptics.press(0.6)
+                        Task { await lib.refresh() }
+                    } label: {
+                        Label("Try again", systemImage: "arrow.clockwise")
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.glass).tint(Theme.accent)
+                    .transition(.opacity)
+                }
             }
+            .animation(.easeInOut(duration: 0.25), value: lib.refreshFailed)
             if active > 0 || done < total {
                 DownloadProgressButton(active: active, progress: batchProgress(done: done, active: active)) {
                     Haptics.morph()
@@ -139,9 +170,18 @@ struct DownloadPanel: View {
             if new > 0 && (old == 0 || batchSize == 0) { batchStartDone = done; batchSize = new }
             batchSize = max(batchSize, new + (done - batchStartDone))
             if new == 0 {
-                if old > 0 && done >= total && total > 0 { Haptics.success() }
+                // The whole batch landed (not stopped, nothing failed): tick + success, once.
+                if old > 0 && batchSize > 0 && done - batchStartDone >= batchSize { finishedBatch() }
                 batchSize = 0
             }
+        }
+    }
+
+    private func finishedBatch() {
+        Haptics.success()
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.3)) { justFinished = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            withAnimation(.easeInOut(duration: 0.3)) { justFinished = false }
         }
     }
 

@@ -27,6 +27,23 @@ struct DriveSource {
         }
     }
 
+    /// Any error turned into plain words for the screen (no error codes).
+    static func plainWords(_ error: Error) -> String {
+        if let u = error as? URLError {
+            switch u.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+                return "No internet connection. Your recordings on the phone still play."
+            case .timedOut:
+                return "Google Drive took too long to answer."
+            default:
+                return "Couldn't reach Google Drive."
+            }
+        }
+        if case DriveError.notSetUp = error { return "The Google Drive folder isn't set up yet." }
+        if case DriveError.http = error { return "Google Drive didn't open the folder. It may not be shared with \"Anyone with the link\"." }
+        return "Couldn't read the recordings list from Google Drive."
+    }
+
     // MARK: Download URL for one file
 
     func downloadURL(fileID: String) -> URL {
@@ -93,7 +110,9 @@ struct DriveSource {
             ]
             if let t = pageToken { q.append(.init(name: "pageToken", value: t)) }
             c.queryItems = q
-            let (data, resp) = try await URLSession.shared.data(from: c.url!)
+            var req = URLRequest(url: c.url!)
+            req.timeoutInterval = 15                    // don't leave the list waiting on a dead connection
+            let (data, resp) = try await URLSession.shared.data(for: req)
             if let h = resp as? HTTPURLResponse, h.statusCode != 200 { throw DriveError.http(h.statusCode) }
             struct Page: Decodable {
                 struct F: Decodable { var id: String; var name: String; var mimeType: String; var size: String? }
@@ -113,6 +132,7 @@ struct DriveSource {
     private func listEmbedded(_ folder: String) async throws -> [Item] {
         let url = URL(string: "https://drive.google.com/embeddedfolderview?id=\(folder)#list")!
         var req = URLRequest(url: url)
+        req.timeoutInterval = 15
         req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let h = resp as? HTTPURLResponse, h.statusCode != 200 { throw DriveError.http(h.statusCode) }

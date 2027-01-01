@@ -23,6 +23,10 @@ final class Library: ObservableObject {
     @Published private(set) var states: [String: DownloadState] = [:]
     @Published private(set) var refreshing = false
     @Published var lastError: String?
+    /// The last check of Google Drive failed (so the home screen offers Try again).
+    @Published private(set) var refreshFailed = false
+    /// Removed, but the file is kept for a few seconds in case of Undo.
+    private var pendingRemoval: Set<String> = []
     @Published private(set) var durations: [String: Double] = [:]
     /// Session ids whose file is on the phone, and the space they use. Kept in memory so the
     /// screens don't ask the file system for every row on every redraw (that caused stutter).
@@ -156,13 +160,15 @@ final class Library: ObservableObject {
             let fresh = try await source.loadCatalog()
             catalog = fresh
             lastError = nil
+            refreshFailed = false
             let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
             try? enc.encode(fresh).write(to: catalogURL, options: .atomic)
             rebuildStates()
             await Downloader.shared.syncStates()
             if autoDownload { downloadAll() }
         } catch {
-            lastError = error.localizedDescription
+            lastError = DriveSource.plainWords(error)
+            refreshFailed = true
         }
     }
 
@@ -174,6 +180,8 @@ final class Library: ObservableObject {
 
     func download(_ s: Session, subject: String) {
         guard !isPreview else { lastError = "Downloads start once the recordings are on Google Drive."; return }
+        // Removed a moment ago and the file is still here: just put it back.
+        if pendingRemoval.contains(s.id) { UndoCenter.shared.undo(key: s.id); return }
         switch state(s) {
         case .queued, .downloading, .done: return
         default: break
@@ -195,14 +203,30 @@ final class Library: ObservableObject {
         states[s.id] = .none
     }
 
+    /// Takes a recording off the phone. It disappears at once; the file itself is deleted
+    /// after 5 seconds, so Undo can bring it back.
     func remove(_ s: Session, subject: String) {
-        try? FileManager.default.removeItem(at: localURL(s, subject: subject))
-        states[s.id] = .none
-        onPhone.remove(s.id)
-        bytesOnPhone = measureBytesOnPhone()
+        let url = localURL(s, subject: subject), id = s.id
+        let size = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        states[id] = .none
+        onPhone.remove(id)
+        pendingRemoval.insert(id)
+        bytesOnPhone = max(0, bytesOnPhone - size)
+        let name = self.session(id: id).map { "\($0.0.name) · Session \($0.0.sessions[$0.1].n)" } ?? "Recording"
+        UndoCenter.shared.offer(key: id, message: "Removed \(name)") { [weak self] in
+            guard let self, self.pendingRemoval.remove(id) != nil else { return }
+            self.onPhone.insert(id)
+            self.states[id] = .done
+            self.bytesOnPhone += size
+        } commit: { [weak self] in
+            guard let self, self.pendingRemoval.remove(id) != nil else { return }
+            try? FileManager.default.removeItem(at: url)
+            self.bytesOnPhone = self.measureBytesOnPhone()
+        }
     }
 
     func removeAll() {
+        UndoCenter.shared.commitNow()
         stopAll()
         try? FileManager.default.removeItem(at: recordingsDir)
         try? FileManager.default.createDirectory(at: recordingsDir, withIntermediateDirectories: true)
@@ -243,7 +267,7 @@ final class Library: ObservableObject {
     private func rebuildStates() {
         var m: [String: DownloadState] = [:]
         var have: Set<String> = []
-        for (sub, s) in allSessions where fileExists(s, subject: sub.id) { have.insert(s.id) }
+        for (sub, s) in allSessions where fileExists(s, subject: sub.id) && !pendingRemoval.contains(s.id) { have.insert(s.id) }
         onPhone = have
         bytesOnPhone = measureBytesOnPhone()
         for (sub, s) in allSessions {

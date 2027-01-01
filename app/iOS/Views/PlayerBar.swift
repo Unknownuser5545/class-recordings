@@ -24,6 +24,20 @@ struct PlayerBar: View {
                     Text(player.status ?? (player.current.map { Fmt.date($0.date) } ?? ""))
                         .font(.system(size: 13)).lineLimit(2)
                         .foregroundStyle(player.status?.hasPrefix("Couldn't") == true ? Theme.danger : Theme.muted)
+                    if player.canRetry {
+                        Button {
+                            Haptics.press(0.7)
+                            player.retry()
+                        } label: {
+                            Label("Try again", systemImage: "arrow.clockwise")
+                                .font(.system(size: 13, weight: .semibold))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent)
+                        .transition(.opacity)
+                    }
                 }
                 Spacer()
                 Menu {
@@ -99,6 +113,7 @@ struct PlayerBar: View {
             }
             .padding(.top, 2)
         }
+        .animation(.easeInOut(duration: 0.25), value: player.canRetry)
         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 10)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         .padding(.horizontal, 10).padding(.bottom, 4)

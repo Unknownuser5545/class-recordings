@@ -14,6 +14,9 @@ final class Player: ObservableObject {
     @Published private(set) var time: Double = 0
     @Published private(set) var duration: Double = 0
     @Published private(set) var status: String?
+    /// Playback failed or is stuck loading: the player offers Try again.
+    @Published private(set) var canRetry = false
+    private var stallCheck: Task<Void, Never>?
     @Published var speed: Float = UserDefaults.standard.object(forKey: "speed") as? Float ?? 1.0 {
         didSet {
             UserDefaults.standard.set(speed, forKey: "speed")
@@ -62,6 +65,8 @@ final class Player: ObservableObject {
         if isCurrent(s) && !waiting { toggle(); return }
         if !waiting { saveNow() }
         waiting = false
+        canRetry = false
+        stallCheck?.cancel()
         remember(subject: subject, session: s)
         if lib.isPreview {
             player.replaceCurrentItem(with: nil)
@@ -86,8 +91,13 @@ final class Player: ObservableObject {
             let d = CMTimeGetSeconds(it.duration)
             Task { @MainActor in
                 guard let self else { return }
-                if st == .failed { self.status = "Couldn't play this recording."; self.isPlaying = false }
+                if st == .failed {
+                    self.status = "Couldn't play this recording."; self.isPlaying = false
+                    self.canRetry = true; self.stallCheck?.cancel()
+                }
                 if st == .readyToPlay {
+                    self.stallCheck?.cancel()
+                    if self.canRetry { self.canRetry = false; self.status = nil }
                     if d.isFinite, d > 0 { self.duration = d }
                     if self.status == "Loading…" { self.status = nil }
                 }
@@ -105,6 +115,22 @@ final class Player: ObservableObject {
         player.playImmediately(atRate: speed)
         isPlaying = true
         updateNowPlaying()
+        // Still not ready after 15 s (slow or no connection): say so, in plain words, and offer Try again.
+        stallCheck = Task { [weak self, weak item] in
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, let self, let item, self.player.currentItem === item,
+                  item.status == .unknown else { return }
+            self.status = "Still loading. The connection may be slow."
+            self.canRetry = true
+        }
+    }
+
+    /// Opens the same recording again, from where you were.
+    func retry() {
+        guard let sid = subjectID else { return }
+        saveNow()
+        waiting = true
+        play(subject: sid, index: index)
     }
 
     func toggle() {
@@ -132,6 +158,8 @@ final class Player: ObservableObject {
         player.replaceCurrentItem(with: nil)
         waiting = false
         statusObs = nil
+        stallCheck?.cancel()
+        canRetry = false
         if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
         isPlaying = false
         status = nil

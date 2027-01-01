@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject private var theme = ThemeStore.shared
     @State private var link = ""
     @State private var key = ""
+    @State private var checked = false        // "Save and refresh" was tapped: show what it found
 
     var body: some View {
         NavigationStack {
@@ -48,8 +49,16 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Recordings", value: "\(lib.downloadedCount) of \(lib.totalCount)")
-                    LabeledContent("Space used", value: Fmt.bytes(lib.bytesOnPhone))
+                    LabeledContent("Recordings") {
+                        Text("\(lib.downloadedCount) of \(lib.totalCount)")
+                            .contentTransition(.numericText(value: Double(lib.downloadedCount)))
+                            .animation(.smooth, value: lib.downloadedCount)
+                    }
+                    LabeledContent("Space used") {
+                        Text(Fmt.bytes(lib.bytesOnPhone))
+                            .contentTransition(.numericText(value: Double(lib.bytesOnPhone)))
+                            .animation(.smooth, value: lib.bytesOnPhone)
+                    }
                     HoldToConfirmButton(title: "Hold to remove all downloads") { lib.removeAll() }
                 } header: {
                     Text("On this phone")
@@ -62,10 +71,27 @@ struct SettingsView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("API key (optional)", text: $key)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Save and refresh") {
+                    Button {
+                        Haptics.press(0.6)
                         lib.folderID = DriveSource.folderID(fromLink: link)
                         lib.apiKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                        checked = true
                         Task { await lib.refresh() }
+                    } label: {
+                        HStack {
+                            Text("Save and refresh")
+                            Spacer()
+                            if lib.refreshing && checked { ProgressView() }
+                        }
+                    }
+                    .disabled(lib.refreshing)
+                    if checked && !lib.refreshing {
+                        Label(lib.refreshFailed ? (lib.lastError ?? "Couldn't reach Google Drive.")
+                                                : "Found \(lib.totalCount) recordings",
+                              systemImage: lib.refreshFailed ? "exclamationmark.circle" : "checkmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(lib.refreshFailed ? Theme.danger : Theme.muted)
+                            .transition(.opacity)
                     }
                 } header: {
                     Text("Google Drive")
@@ -81,6 +107,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 }
             }
+            .animation(.easeInOut(duration: 0.25), value: lib.refreshing)
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
             .navigationTitle("Settings")

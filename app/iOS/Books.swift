@@ -54,6 +54,7 @@ final class BookStore: ObservableObject {
 
     func download(_ b: Book) {
         switch state(b) { case .queued, .downloading, .done: return; default: break }
+        if UndoCenter.shared.isPending(Self.tagPrefix + b.id) { UndoCenter.shared.undo(key: Self.tagPrefix + b.id); return }
         states[b.id] = .queued
         Downloader.shared.start(sessionID: Self.tagPrefix + b.id, url: b.url, destination: fileURL(b))
     }
@@ -63,9 +64,23 @@ final class BookStore: ObservableObject {
         states[b.id] = .none
     }
 
-    func remove(_ b: Book) {
+    /// The file on the phone is broken: delete it and download a fresh copy straight away.
+    func redownload(_ b: Book) {
         try? FileManager.default.removeItem(at: fileURL(b))
         states[b.id] = .none
+        download(b)
+    }
+
+    /// Takes the book off the phone; the file goes after 5 seconds unless Undo is tapped.
+    func remove(_ b: Book) {
+        let url = fileURL(b), id = b.id
+        states[id] = .none
+        UndoCenter.shared.offer(key: Self.tagPrefix + id, message: "Removed the book") { [weak self] in
+            if FileManager.default.fileExists(atPath: url.path) { self?.states[id] = .done }
+        } commit: { [weak self] in
+            guard self?.states[id] == DownloadState.none || self?.states[id] == nil else { return }
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     // MARK: Called by Downloader (tag ids start with "book:")

@@ -10,6 +10,14 @@ enum ChangeLog {
     }
 
     static let entries: [Entry] = [
+        Entry(id: 3, date: "January 1, 2027 · version 1.14", items: [
+            "Removed something by mistake? \u{201C}Remove from phone\u{201D} now shows Undo for 5 seconds at the bottom.",
+            "Download all inside a class now counts down how many are left. Tap it again to stop.",
+            "When a batch of downloads finishes, a tick shows in the download box.",
+            "No internet or Google Drive slow? The app says so in plain words and gives you Try again, on the first screen and in the player.",
+            "Settings: Save and refresh now tells you how many recordings it found.",
+            "Book reader: if the book won't open, Download again fixes it in one tap.",
+        ]),
         Entry(id: 2, date: "January 1, 2027 · version 1.13", items: [
             "New: Continue. The app remembers the last recording you played and where you stopped. It shows at the top of the first screen, and the player is ready below.",
             "Press play and it carries on from that spot. When you finish a recording, Continue moves on to the next session.",

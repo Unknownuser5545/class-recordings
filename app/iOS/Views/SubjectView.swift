@@ -24,9 +24,7 @@ struct SubjectView: View {
                                 }
                             }
                             if !lib.autoDownload || sub.sessions.contains(where: { !lib.isDownloaded($0, subject: sub.id) }) {
-                                Button("Download all") {
-                                    sub.sessions.forEach { lib.download($0, subject: sub.id) }
-                                }
+                                SubjectDownloadButton(subject: sub)
                             }
                             }
                             if sub.sessions.count > 1 {
@@ -38,9 +36,18 @@ struct SubjectView: View {
                         .padding(.top, 16)
 
                         if sub.sessions.isEmpty {
-                            Text("No recordings yet. They're still uploading.\nPull down on the home screen to check again.")
-                                .font(.system(size: 15)).foregroundStyle(Theme.muted)
-                                .multilineTextAlignment(.center).padding(.top, 32)
+                            VStack(spacing: 12) {
+                                Text("No recordings yet. They're still uploading.")
+                                    .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                                    .multilineTextAlignment(.center)
+                                if lib.refreshing {
+                                    ProgressView().tint(Theme.muted).frame(minHeight: 44)
+                                } else {
+                                    Button("Check again") { Haptics.press(0.6); Task { await lib.refresh() } }
+                                        .buttonStyle(.glass).tint(Theme.accent)
+                                }
+                            }
+                            .padding(.top, 32)
                         }
 
                         LazyVStack(spacing: 10) {
@@ -52,8 +59,16 @@ struct SubjectView: View {
                         .animation(.smooth(duration: 0.3), value: query)
 
                         if searching && !query.isEmpty && !sub.sessions.contains(where: matches) {
-                            Text("No recordings match \u{201C}\(query)\u{201D}.")
-                                .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.top, 8)
+                            VStack(spacing: 12) {
+                                Text("No recordings match \u{201C}\(query)\u{201D}.")
+                                    .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                                Button("Clear search") {
+                                    Haptics.press(0.55)
+                                    withAnimation(.smooth(duration: 0.3)) { query = "" }
+                                }
+                                .buttonStyle(.glass).tint(Theme.accent)
+                            }
+                            .padding(.top, 8)
                         }
                     }
                     .frame(maxWidth: 720)
@@ -79,6 +94,36 @@ extension SubjectView {
         if let n = Int(num) { return s.n == n }
         let us = s.date.count == 10 ? "\(s.date.dropFirst(5))-\(s.date.prefix(4))" : ""   // MM-dd-yyyy
         return Fmt.date(s.date).lowercased().contains(q) || s.date.contains(q) || us.contains(q)
+    }
+}
+
+/// "Download all" for one subject. While its recordings download it shows how many are left
+/// (the number rolls down) and a tap stops them. Downloads start the moment it's tapped.
+struct SubjectDownloadButton: View {
+    @EnvironmentObject var lib: Library
+    let subject: Subject
+
+    var body: some View {
+        let left = subject.sessions.filter {
+            switch lib.state($0) { case .queued, .downloading: return true; default: return false }
+        }
+        let working = !left.isEmpty
+        Button {
+            Haptics.morph()
+            if working { left.forEach { lib.cancel($0) } }
+            else { subject.sessions.forEach { lib.download($0, subject: subject.id) } }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: working ? "stop.fill" : "arrow.down.circle")
+                    .contentTransition(.symbolEffect(.replace))
+                Text(working ? "\(left.count) left" : "Download all")
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(left.count)))
+                if !working && NewTag.isNew(3) { NewPill() }
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: left.count)
+        .accessibilityLabel(working ? "Stop downloads, \(left.count) left" : "Download all in \(subject.name)")
     }
 }
 

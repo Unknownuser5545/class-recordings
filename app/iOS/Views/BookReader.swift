@@ -33,10 +33,20 @@ struct BookReader: View {
             } else if failed {
                 VStack(spacing: 12) {
                     Text("This book couldn't be opened.").foregroundStyle(Theme.text)
-                    Text("Remove it from the phone and download it again.").font(.footnote).foregroundStyle(Theme.muted)
+                    Text("Download it again to fix it.").font(.footnote).foregroundStyle(Theme.muted)
+                    Button("Download again") {
+                        Haptics.press(0.7)
+                        BookStore.shared.redownload(book)       // starts now; the list shows its progress
+                        dismiss()
+                    }
+                    .buttonStyle(.glass).tint(Theme.accent)
                 }
+                .multilineTextAlignment(.center).padding(24)
             } else {
-                ProgressView().tint(Theme.muted)
+                VStack(spacing: 12) {
+                    ProgressView().tint(Theme.muted)
+                    Text("Opening the book…").font(.footnote).foregroundStyle(Theme.muted)
+                }
             }
         }
         .overlay(alignment: .top) { if chrome { topBar.transition(.move(edge: .top).combined(with: .opacity)) } }

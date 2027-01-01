@@ -76,7 +76,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
         let http = downloadTask.response as? HTTPURLResponse
         let type = http?.value(forHTTPHeaderField: "Content-Type") ?? ""
         if let code = http?.statusCode, !(200..<300).contains(code) {
-            finish(t.id, error: isBook ? "Download error \(code). Try again later." : "Google Drive error \(code)")
+            finish(t.id, error: isBook ? "The website didn't send the book. Try again later." : "Google Drive didn't send this recording. Try again later.")
             return
         }
         if type.contains("text/html") {
@@ -91,7 +91,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
             try? FileManager.default.removeItem(at: dest)
             try FileManager.default.moveItem(at: location, to: dest)
         } catch {
-            finish(t.id, error: error.localizedDescription)
+            finish(t.id, error: "Couldn't save the file. The phone may be full.")
             return
         }
         finish(t.id, error: nil)
@@ -100,7 +100,18 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let error, let id = tag(task)?.id else { return }
         if (error as NSError).code == NSURLErrorCancelled { return }
-        finish(id, error: error.localizedDescription)
+        finish(id, error: Self.plainWords(error, book: id.hasPrefix(BookStore.tagPrefix)))
+    }
+
+    /// A failed download in plain words (no error codes).
+    static func plainWords(_ error: Error, book: Bool) -> String {
+        let from = book ? "the website" : "Google Drive"
+        switch (error as? URLError)?.code {
+        case .notConnectedToInternet?, .networkConnectionLost?, .dataNotAllowed?:
+            return "No internet connection. Try again when you're online."
+        case .timedOut?: return "The download took too long. Try again."
+        default: return "Couldn't download from \(from). Try again."
+        }
     }
 
     /// Sends the result to the books or the recordings, depending on the tag.
