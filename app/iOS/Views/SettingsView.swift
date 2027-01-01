@@ -6,7 +6,8 @@ struct SettingsView: View {
     @ObservedObject private var theme = ThemeStore.shared
     @State private var link = ""
     @State private var key = ""
-    @State private var checked = false        // "Save and refresh" was tapped: show what it found
+    @State private var checked = false        // "Save and refresh" finished: show what it found
+    @State private var checking = false
 
     var body: some View {
         NavigationStack {
@@ -75,22 +76,28 @@ struct SettingsView: View {
                         Haptics.press(0.6)
                         lib.folderID = DriveSource.folderID(fromLink: link)
                         lib.apiKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-                        checked = true
-                        Task { await lib.refresh() }
+                        checked = false
+                        checking = true
+                        Task {
+                            await lib.refresh()
+                            withAnimation(.easeInOut(duration: 0.25)) { checking = false; checked = true }
+                        }
                     } label: {
                         HStack {
                             Text("Save and refresh")
                             Spacer()
-                            if lib.refreshing && checked { ProgressView() }
+                            if checking { ProgressView() }
                         }
                     }
-                    .disabled(lib.refreshing)
-                    if checked && !lib.refreshing {
-                        Label(lib.refreshFailed ? (lib.lastError ?? "Couldn't reach Google Drive.")
-                                                : "Found \(lib.totalCount) recordings",
-                              systemImage: lib.refreshFailed ? "exclamationmark.circle" : "checkmark.circle")
+                    .disabled(checking)
+                    if checked {
+                        let bad = lib.refreshFailed || !lib.isSetUp
+                        Label(!lib.isSetUp ? "Paste the Google Drive folder link first."
+                              : lib.refreshFailed ? (lib.lastError ?? "Couldn't reach Google Drive.")
+                              : "Found \(lib.totalCount) recordings",
+                              systemImage: bad ? "exclamationmark.circle" : "checkmark.circle")
                             .font(.footnote)
-                            .foregroundStyle(lib.refreshFailed ? Theme.danger : Theme.muted)
+                            .foregroundStyle(bad ? Theme.danger : Theme.muted)
                             .transition(.opacity)
                     }
                 } header: {
@@ -107,7 +114,6 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 }
             }
-            .animation(.easeInOut(duration: 0.25), value: lib.refreshing)
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
             .navigationTitle("Settings")

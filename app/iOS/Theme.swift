@@ -112,7 +112,9 @@ struct GlassBackground: View {
 struct EqBars: View {
     var animating: Bool
     @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
+        let animating = animating && !reduceMotion          // Reduce Motion: still bars
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(0..<3) { i in
                 RoundedRectangle(cornerRadius: 1).fill(Theme.accent)

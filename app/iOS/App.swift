@@ -37,6 +37,7 @@ struct ZainabRecordingsApp: App {
                 }
                 .onChange(of: phase) { _, p in
                     if p == .active { Haptics.start(); Task { await library.refresh() } }
+                    if p == .background { UndoCenter.shared.commitNow() }   // the app may be closed: finish removals
                 }
         }
     }
@@ -47,6 +48,7 @@ struct RootView: View {
     @ObservedObject private var theme = ThemeStore.shared
     @State private var showSettings = false
     @State private var whatsNew: [ChangeLog.Entry] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         content
@@ -80,7 +82,7 @@ struct RootView: View {
             VStack(spacing: 0) {
                 UndoBar()
                 if player.current != nil {
-                    PlayerBar().transition(.move(edge: .bottom).combined(with: .opacity))
+                    PlayerBar().transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
         }

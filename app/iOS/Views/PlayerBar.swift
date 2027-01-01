@@ -52,6 +52,8 @@ struct PlayerBar: View {
                         .foregroundStyle(player.speed == 1 ? Theme.text : Theme.accent)
                         .padding(.horizontal, 12).frame(minHeight: 32)
                         .glassEffect(.regular.interactive(), in: Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())     // 44 pt to tap, same look
+                        .padding(.vertical, -6)
                 }
                 .accessibilityLabel("Playback speed")
 
@@ -64,7 +66,9 @@ struct PlayerBar: View {
                         .foregroundStyle(Theme.muted)
                         .frame(width: 32, height: 32)
                         .glassEffect(.regular.interactive(), in: Circle())
+                        .frame(width: 44, height: 44)
                         .contentShape(Circle())
+                        .padding(-6)                                        // 44 pt to tap, same spacing
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 6)

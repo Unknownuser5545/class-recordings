@@ -114,13 +114,15 @@ struct SubjectDownloadButton: View {
             else { subject.sessions.forEach { lib.download($0, subject: subject.id) } }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: working ? "stop.fill" : "arrow.down.circle")
-                    .contentTransition(.symbolEffect(.replace))
+                if working { Image(systemName: "stop.fill").transition(.opacity) }
                 Text(working ? "\(left.count) left" : "Download all")
                     .monospacedDigit()
                     .contentTransition(.numericText(value: Double(left.count)))
-                if !working && NewTag.isNew(3) { NewPill() }
             }
+            .lineLimit(1).fixedSize()
+        }
+        .overlay(alignment: .topTrailing) {
+            if !working && NewTag.isNew(3) { NewPill().offset(x: 8, y: -12).allowsHitTesting(false) }
         }
         .animation(.smooth(duration: 0.3), value: left.count)
         .accessibilityLabel(working ? "Stop downloads, \(left.count) left" : "Download all in \(subject.name)")

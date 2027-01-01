@@ -128,7 +128,6 @@ final class Player: ObservableObject {
     /// Opens the same recording again, from where you were.
     func retry() {
         guard let sid = subjectID else { return }
-        saveNow()
         waiting = true
         play(subject: sid, index: index)
     }

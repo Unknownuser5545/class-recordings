@@ -217,11 +217,18 @@ final class Library: ObservableObject {
             guard let self, self.pendingRemoval.remove(id) != nil else { return }
             self.onPhone.insert(id)
             self.states[id] = .done
-            self.bytesOnPhone += size
+            self.bytesOnPhone = self.measureBytesOnPhone() - self.pendingBytes()
         } commit: { [weak self] in
             guard let self, self.pendingRemoval.remove(id) != nil else { return }
             try? FileManager.default.removeItem(at: url)
             self.bytesOnPhone = self.measureBytesOnPhone()
+        }
+    }
+
+    /// Space still taken by files waiting on Undo (they're counted as gone).
+    private func pendingBytes() -> Int64 {
+        allSessions.filter { pendingRemoval.contains($0.1.id) }.reduce(0) { t, p in
+            t + Int64((try? localURL(p.1, subject: p.0.id).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
     }
 
@@ -269,7 +276,7 @@ final class Library: ObservableObject {
         var have: Set<String> = []
         for (sub, s) in allSessions where fileExists(s, subject: sub.id) && !pendingRemoval.contains(s.id) { have.insert(s.id) }
         onPhone = have
-        bytesOnPhone = measureBytesOnPhone()
+        bytesOnPhone = measureBytesOnPhone() - pendingBytes()
         for (sub, s) in allSessions {
             if isDownloaded(s, subject: sub.id) { m[s.id] = .done }
             else if let old = states[s.id] {

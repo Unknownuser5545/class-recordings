@@ -171,7 +171,7 @@ struct DownloadPanel: View {
             batchSize = max(batchSize, new + (done - batchStartDone))
             if new == 0 {
                 // The whole batch landed (not stopped, nothing failed): tick + success, once.
-                if old > 0 && batchSize > 0 && done - batchStartDone >= batchSize { finishedBatch() }
+                if old > 0 && batchSize > 1 && done - batchStartDone >= batchSize { finishedBatch() }
                 batchSize = 0
             }
         }
