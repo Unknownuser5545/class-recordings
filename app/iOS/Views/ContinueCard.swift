@@ -40,6 +40,7 @@ struct ContinueCard: View {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
                         .font(.system(size: 24))
                         .contentTransition(.symbolEffect(.replace))
+                        .opticallyCentred(play: !playing, size: 24)
                         .foregroundStyle(.white)
                         .frame(width: 56, height: 56)
                         .background(Circle().fill(Theme.fill))

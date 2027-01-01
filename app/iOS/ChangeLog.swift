@@ -10,6 +10,9 @@ enum ChangeLog {
     }
 
     static let entries: [Entry] = [
+        Entry(id: 5, date: "January 1, 2027", items: [
+            "The play triangle now sits properly in the middle of its round button, in the player and on Continue. Pause was already centred.",
+        ]),
         Entry(id: 4, date: "January 1, 2027 · clean-up", items: [
             "Behind-the-scenes clean-up: old, unused bits of code removed. Nothing should look different.",
             "Fixed: after you close the player, Continue on the first screen shows how far you got again.",

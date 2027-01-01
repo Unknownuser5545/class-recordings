@@ -125,3 +125,13 @@ struct EqBars: View {
         .onAppear { phase = true }
     }
 }
+
+extension View {
+    /// SF Symbols already nudge play.fill a little right, but its weight still sits left of
+    /// centre in a round button. This moves a play triangle right by the rest (5.5% of its point
+    /// size) so it looks centred. Pause and stop are symmetrical and stay put.
+    func opticallyCentred(play: Bool, size: CGFloat) -> some View {
+        offset(x: play ? size * 0.055 : 0)
+            .animation(.snappy(duration: 0.25), value: play)
+    }
+}

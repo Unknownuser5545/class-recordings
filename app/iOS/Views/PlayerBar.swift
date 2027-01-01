@@ -103,6 +103,7 @@ struct PlayerBar: View {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 28))
                         .contentTransition(.symbolEffect(.replace))
+                        .opticallyCentred(play: !player.isPlaying, size: 28)
                         .frame(width: 52, height: 52)
                 }
                 .buttonStyle(.glassProminent)
